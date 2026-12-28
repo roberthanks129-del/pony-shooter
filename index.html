@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Пони-Магия 3D v4 — Луга, Поля и Замок Дружбы</title>
+  <title>Пони-Магия 3D v5 — Луга, Поля и Замок Дружбы</title>
   <script src="assets.js"></script>
   <style>
     :root {
@@ -231,9 +231,9 @@
   <!-- Start Screen -->
   <div id="start-screen" class="overlay">
     <div class="card">
-      <h1>Пони-Магия 3D <span style="font-size:0.55em;vertical-align:super;opacity:0.9;">v4</span></h1>
+      <h1>Пони-Магия 3D <span style="font-size:0.55em;vertical-align:super;opacity:0.9;">v5</span></h1>
       <p class="subtitle">
-        Настоящие <b>рисованные герои и злодеи</b> в сказочном 3D-мире: <b>луга, яблочные поля и Замок Дружбы</b>!
+        <b>100% рисованные персонажи, враги, домики, деревья и Замок Дружбы</b> в живом 3D-мире!
         Сначала одолей всех монстров на этапе, затем щиты откроются — собери все <b>Элементы-значки</b>.
       </p>
 
@@ -1224,6 +1224,12 @@
       uploadImgTex(gs.enemy_changeling, (t) => { SPR.changeling = t; });
       uploadImgTex(gs.enemy_wolf, (t) => { SPR.wolf = t; });
       uploadImgTex(gs.enemy_boss, (t) => { SPR.boss = t; });
+      uploadImgTex(gs.prop_cottage, (t) => { SPR.cottage = t; });
+      uploadImgTex(gs.prop_barn, (t) => { SPR.barn = t; });
+      uploadImgTex(gs.prop_castle, (t) => { SPR.castle = t; });
+      uploadImgTex(gs.prop_tree_meadow, (t) => { SPR.treeMeadow = t; });
+      uploadImgTex(gs.prop_tree_apple, (t) => { SPR.treeApple = t; });
+      uploadImgTex(gs.prop_tree_crystal, (t) => { SPR.treeCrystal = t; });
     }
 
     // ==================== FRAMEBUFFERS (HDR BLOOM) ====================
@@ -1274,18 +1280,18 @@
         sunCol: [1.0, 0.96, 0.72], cloudCol: [1.0, 1.0, 1.0], hillCol: [0.34, 0.74, 0.42],
         fogCol: [0.72, 0.90, 0.86], fogDen: 0.011, grade: [1.04, 1.06, 0.98], bloom: 0.58, night: 0,
         particleCol: [1.0, 0.86, 0.92],
-        treeTex: SPR.treeMeadow,
+        treeKey: 'treeMeadow',
         landmarks: [
-          { tex: SPR.cottage, x: -17, z: -26, s: 12 },
-          { tex: SPR.cottage, x:  17, z: -25, s: 12 },
-          { tex: SPR.castle,  x:   0, z: -34, s: 16 },
+          { texKey: 'cottage', x: -17, z: -26, s: 12.5 },
+          { texKey: 'cottage', x:  17, z: -25, s: 12.5 },
+          { texKey: 'castle',  x:   0, z: -34, s: 18 },
         ],
         obstacles: [
-          { x: -10, z:  2, r: 1.8, tex: SPR.treeMeadow, s: 6.4 },
-          { x:  10, z:  2, r: 1.8, tex: SPR.treeMeadow, s: 6.4 },
-          { x:   0, z: -9, r: 2.4, tex: SPR.cottage,    s: 6.8 },
-          { x: -13, z: -12, r: 1.8, tex: SPR.treeMeadow, s: 6.8 },
-          { x:  13, z: -12, r: 1.8, tex: SPR.treeMeadow, s: 6.8 },
+          { x: -10, z:  2, r: 1.8, texKey: 'treeMeadow', s: 6.8 },
+          { x:  10, z:  2, r: 1.8, texKey: 'treeMeadow', s: 6.8 },
+          { x:   0, z: -9, r: 2.4, texKey: 'cottage',    s: 7.4 },
+          { x: -13, z: -12, r: 1.8, texKey: 'treeMeadow', s: 7.2 },
+          { x:  13, z: -12, r: 1.8, texKey: 'treeMeadow', s: 7.2 },
         ],
         monsters: [
           { type: 'slime', x: -6, z: -2 }, { type: 'slime', x:  6, z: -2 },
@@ -1309,18 +1315,18 @@
         sunCol: [1.0, 0.88, 0.48], cloudCol: [1.0, 0.88, 0.78], hillCol: [0.66, 0.50, 0.22],
         fogCol: [0.92, 0.68, 0.46], fogDen: 0.012, grade: [1.10, 1.01, 0.90], bloom: 0.68, night: 0.15,
         particleCol: [1.0, 0.82, 0.36],
-        treeTex: SPR.treeApple,
+        treeKey: 'treeApple',
         landmarks: [
-          { tex: SPR.barn,   x:   0, z: -31, s: 15 },
-          { tex: SPR.treeApple, x: -18, z: -26, s: 12 },
-          { tex: SPR.treeApple, x:  18, z: -26, s: 12 },
+          { texKey: 'barn',      x:   0, z: -31, s: 16 },
+          { texKey: 'treeApple', x: -18, z: -26, s: 12.5 },
+          { texKey: 'treeApple', x:  18, z: -26, s: 12.5 },
         ],
         obstacles: [
-          { x: -11, z:  5, r: 1.8, tex: SPR.treeApple, s: 6.6 },
-          { x:  11, z:  5, r: 1.8, tex: SPR.treeApple, s: 6.6 },
-          { x: -11, z: -9, r: 1.8, tex: SPR.treeApple, s: 7.0 },
-          { x:  11, z: -9, r: 1.8, tex: SPR.treeApple, s: 7.0 },
-          { x:   0, z: -2, r: 2.2, tex: SPR.barn,      s: 6.8 },
+          { x: -11, z:  5, r: 1.8, texKey: 'treeApple', s: 7.0 },
+          { x:  11, z:  5, r: 1.8, texKey: 'treeApple', s: 7.0 },
+          { x: -11, z: -9, r: 1.8, texKey: 'treeApple', s: 7.4 },
+          { x:  11, z: -9, r: 1.8, texKey: 'treeApple', s: 7.4 },
+          { x:   0, z: -2, r: 2.2, texKey: 'barn',      s: 7.6 },
         ],
         monsters: [
           { type: 'slime', x: -6, z:  2 }, { type: 'slime', x:  6, z:  2 },
@@ -1346,17 +1352,17 @@
         sunCol: [1.0, 0.92, 0.72], cloudCol: [0.86, 0.72, 1.0], hillCol: [0.22, 0.16, 0.48],
         fogCol: [0.30, 0.18, 0.48], fogDen: 0.012, grade: [1.08, 0.98, 1.12], bloom: 0.85, night: 0.95,
         particleCol: [0.72, 0.92, 1.0],
-        treeTex: SPR.treeCrystal,
+        treeKey: 'treeCrystal',
         landmarks: [
-          { tex: SPR.castle, x: 0, z: -32, s: 24 },
-          { tex: SPR.treeCrystal, x: -19, z: -26, s: 13 },
-          { tex: SPR.treeCrystal, x:  19, z: -26, s: 13 },
+          { texKey: 'castle',      x:   0, z: -32, s: 26 },
+          { texKey: 'treeCrystal', x: -19, z: -26, s: 13.5 },
+          { texKey: 'treeCrystal', x:  19, z: -26, s: 13.5 },
         ],
         obstacles: [
-          { x: -11, z:  6, r: 1.8, tex: SPR.treeCrystal, s: 7.0 },
-          { x:  11, z:  6, r: 1.8, tex: SPR.treeCrystal, s: 7.0 },
-          { x: -12, z: -8, r: 1.8, tex: SPR.treeCrystal, s: 7.4 },
-          { x:  12, z: -8, r: 1.8, tex: SPR.treeCrystal, s: 7.4 },
+          { x: -11, z:  6, r: 1.8, texKey: 'treeCrystal', s: 7.4 },
+          { x:  11, z:  6, r: 1.8, texKey: 'treeCrystal', s: 7.4 },
+          { x: -12, z: -8, r: 1.8, texKey: 'treeCrystal', s: 7.8 },
+          { x:  12, z: -8, r: 1.8, texKey: 'treeCrystal', s: 7.8 },
         ],
         monsters: [
           { type: 'slime', x: -8, z: 0 }, { type: 'slime', x: 8, z: 0 }, { type: 'slime', x: 0, z: -5 },
@@ -1881,11 +1887,11 @@
       const add = (fn, x, z) => drawList.push({ fn, d: (x - cam.x)**2 + (z - cam.z)**2 });
 
       // Distant storybook landmarks (Cottages, Barn, Castle of Friendship!)
-      for (const l of stage.landmarks) add(() => drawBillboard(l.tex, l.x, 0, l.z, l.s, l.s, mirrorPass), l.x, l.z);
+      for (const l of stage.landmarks) add(() => drawBillboard(SPR[l.texKey], l.x, 0, l.z, l.s, l.s, mirrorPass), l.x, l.z);
       // Instanced border trees
-      for (const t of borderTrees) add(() => drawBillboard(stage.treeTex, t.x, 0, t.z, t.s, t.s, mirrorPass), t.x, t.z);
+      for (const t of borderTrees) add(() => drawBillboard(SPR[stage.treeKey], t.x, 0, t.z, t.s, t.s, mirrorPass), t.x, t.z);
       // Arena cover obstacles
-      for (const o of stage.obstacles) add(() => drawBillboard(o.tex, o.x, 0, o.z, o.s, o.s, mirrorPass), o.x, o.z);
+      for (const o of stage.obstacles) add(() => drawBillboard(SPR[o.texKey], o.x, 0, o.z, o.s, o.s, mirrorPass), o.x, o.z);
       // Badge crystals
       for (const b of badges) {
         if (b.collected) continue;

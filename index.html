@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Пони-Магия 3D v8 — Сказочный Понивилль (Blender Toon)</title>
+  <title>Пони-Магия 3D v9 — Живая музыка и удобное управление</title>
   <script src="vendor/three.min.js"></script>
   <script src="vendor/GLTFLoader.js"></script>
   <script src="models_bundle.js"></script>
@@ -276,16 +276,16 @@
   </div>
 
   <div id="hint">
-    ↑↓ бег • ←→ поворот • E взлёт / посадка • Q спуск • Пробел/клик огонь • Shift турбо • R радуга
+    Стрелки / WASD — бег в любую сторону • Пробел — авто-огонь • Клик — огонь по цели • E / Q — полёт • Shift — турбо • R — радуга
   </div>
 
   <!-- Start Screen -->
   <div id="start-screen" class="overlay">
     <div class="card">
-      <h1>Пони-Магия 3D <span style="font-size:0.52em;vertical-align:super;opacity:0.95;">v8</span></h1>
+      <h1>Пони-Магия 3D <span style="font-size:0.52em;vertical-align:super;opacity:0.95;">v9</span></h1>
       <p class="subtitle">
-        <b>Сказочный стиль как в мультике:</b> цел-шейдинг с обводкой, дорога из брусчатки с <b>зеркальными лужами и брызгами</b>,
-        солнечные лучи, тюки сена, постаменты со звёздами и <b>парящий золотой бластер</b>!
+        <b>Удобное управление стрелками</b> (бег сразу в любую сторону и по диагонали),
+        <b>настоящая оркестровая музыка</b> на каждом этапе, полёт на крыльях и разрушаемые домики!
       </p>
 
       <div class="pony-picker">
@@ -320,6 +320,9 @@
       </div>
 
       <button id="start-btn" class="primary-btn" disabled>Загрузка 3D…</button>
+      <div style="margin-top:10px;font-size:10.5px;opacity:0.65;">
+        Музыка: Kevin MacLeod (incompetech.com), лицензия CC BY 4.0
+      </div>
     </div>
   </div>
 
@@ -343,43 +346,40 @@
   (() => {
     'use strict';
 
-    // ==================== AUDIO & GENTLE MUSIC BOX ====================
+    // ==================== AUDIO & REAL STAGE MUSIC (CC BY 4.0) ====================
     let soundOn = true;
     let musicOn = true;
     let audioCtx = null;
-    let musicTimer = null;
-    let musicStep = 0;
-    const STAGE_MELODIES = [
-      [523, 659, 784, 659, 880, 784, 659, 587], // Meadow (cheerful C major)
-      [587, 740, 880, 740, 988, 880, 740, 659], // Apple fields (sunny D major)
-      [440, 523, 659, 784, 659, 587, 523, 494], // Castle (mystical A minor)
-      [523, 659, 784, 1046, 880, 1046, 1175, 1046], // Cloud race (soaring bright!)
+    const STAGE_TRACKS = [
+      'music/stage1_meadow.mp3',
+      'music/stage2_fields.mp3',
+      'music/stage3_castle.mp3',
+      'music/stage4_sky.mp3',
     ];
+    const bgmAudio = new Audio();
+    bgmAudio.loop = true;
+    bgmAudio.volume = 0.34;
+    let currentTrackIdx = -1;
+
+    function playStageMusic(idx) {
+      if (currentTrackIdx !== idx) {
+        currentTrackIdx = idx;
+        bgmAudio.src = STAGE_TRACKS[idx] || STAGE_TRACKS[0];
+        bgmAudio.currentTime = 0;
+      }
+      if (musicOn && state === 'playing') {
+        bgmAudio.play().catch(() => {});
+      } else {
+        bgmAudio.pause();
+      }
+    }
     function ensureAudio() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC) audioCtx = new AC();
       }
       if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-      startMusicLoop();
-    }
-    function startMusicLoop() {
-      if (musicTimer) return;
-      musicTimer = setInterval(() => {
-        if (!musicOn || !audioCtx || audioCtx.state !== 'running' || state !== 'playing') return;
-        const notes = STAGE_MELODIES[stageIdx] || STAGE_MELODIES[0];
-        const f = notes[musicStep % notes.length];
-        musicStep++;
-        const t = audioCtx.currentTime;
-        const o = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        o.type = 'sine'; o.frequency.setValueAtTime(f, t);
-        g.gain.setValueAtTime(0.0001, t);
-        g.gain.linearRampToValueAtTime(0.022, t + 0.03);
-        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
-        o.connect(g); g.connect(audioCtx.destination);
-        o.start(t); o.stop(t + 0.36);
-      }, 360);
+      if (musicOn && state === 'playing') bgmAudio.play().catch(() => {});
     }
     function tone(f1, f2, dur, type = 'triangle', vol = 0.055, delay = 0) {
       if (!soundOn || !audioCtx) return;
@@ -662,11 +662,11 @@
         ],
         waves: [
           [
-            { type: 'slime', x: -8, z: -2 }, { type: 'slime', x: 8, z: -2 },
-            { type: 'slime', x: -4, z: -8 }, { type: 'slime', x: 4, z: -8 },
-            { type: 'slime', x: -16, z: -4 }, { type: 'slime', x: 16, z: -4 },
+            { type: 'slime', x: -9, z: -5 }, { type: 'slime', x: 9, z: -5 },
+            { type: 'slime', x: -4.5, z: -10 }, { type: 'slime', x: 4.5, z: -10 },
+            { type: 'slime', x: -16, z: -6 }, { type: 'slime', x: 16, z: -6 },
             { type: 'changeling', x: -9, z: -17 }, { type: 'changeling', x: 9, z: -17 },
-            { type: 'wolf', x: 0, z: -19 },
+            { type: 'wolf', x: 0, z: -18 },
           ],
           [
             { type: 'slime', x: -12, z: -2 }, { type: 'slime', x: 12, z: -2 },
@@ -999,17 +999,9 @@
     const skyMesh = new THREE.Mesh(skyGeo, skyMat);
     scene.add(skyMesh);
 
-    // Guiding 3D Golden Arrow above the pony!
+    // Guiding arrow removed (user requested cleaner view over pony!)
     const guideGrp = new THREE.Group();
-    const arrowMat = new THREE.MeshStandardMaterial({ color: 0xffe066, emissive: 0xffc830, emissiveIntensity: 0.75, roughness: 0.2 });
-    const arrowCone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.72, 8), arrowMat);
-    arrowCone.rotation.x = -Math.PI / 2;
-    arrowCone.position.z = -0.36;
-    const arrowShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.55, 8), arrowMat);
-    arrowShaft.rotation.x = Math.PI / 2;
-    arrowShaft.position.z = 0.12;
-    guideGrp.add(arrowCone, arrowShaft);
-    scene.add(guideGrp);
+    guideGrp.visible = false;
 
     // Fluffy drifting 3D clouds
     const clouds = [];
@@ -1078,7 +1070,11 @@
       else { ui.flyBtn.classList.remove('active'); ui.flyBtn.textContent = '🪶 ВЗЛЁТ (E)'; }
     }
 
-    // ==================== INPUT ====================
+    let mouseAimX = 0, mouseAimY = 0, mouseActive = false;
+    const raycaster = new THREE.Raycaster();
+    const aimPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -1.3);
+    const aimHit = new THREE.Vector3();
+
     const keys = {}; let mouseFire = false;
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
@@ -1089,7 +1085,20 @@
       if (k === 'p' || k === 'escape') ui.pauseBtn.click();
     });
     window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
-    canvas.addEventListener('mousedown', (e) => { if (e.button === 0 && state === 'playing') { ensureAudio(); mouseFire = true; } });
+    canvas.addEventListener('mousemove', (e) => {
+      mouseAimX = (e.clientX / window.innerWidth) * 2 - 1;
+      mouseAimY = -(e.clientY / window.innerHeight) * 2 + 1;
+      mouseActive = true;
+    });
+    canvas.addEventListener('mousedown', (e) => {
+      if (e.button === 0 && state === 'playing') {
+        ensureAudio();
+        mouseAimX = (e.clientX / window.innerWidth) * 2 - 1;
+        mouseAimY = -(e.clientY / window.innerHeight) * 2 + 1;
+        mouseActive = true;
+        mouseFire = true;
+      }
+    });
     window.addEventListener('mouseup', () => { mouseFire = false; });
     ui.flyBtn.addEventListener('click', () => { ensureAudio(); toggleFlight(); });
 
@@ -1117,11 +1126,16 @@
         if (state === 'menu' && Object.keys(MODEL_TEMPLATES).length >= 15) loadStage(selectedStageIdx, true);
       });
     });
-    ui.musicBtn.addEventListener('click', () => { musicOn = !musicOn; ui.musicBtn.textContent = musicOn ? '🎵' : '🔕'; });
+    ui.musicBtn.addEventListener('click', () => {
+      musicOn = !musicOn;
+      ui.musicBtn.textContent = musicOn ? '🎵' : '🔕';
+      if (musicOn && state === 'playing') bgmAudio.play().catch(() => {});
+      else bgmAudio.pause();
+    });
     ui.soundBtn.addEventListener('click', () => { soundOn = !soundOn; ui.soundBtn.textContent = soundOn ? '🔊' : '🔇'; });
     ui.pauseBtn.addEventListener('click', () => {
-      if (state === 'playing') { state = 'paused'; showEnd('Пауза', 'Передохни и продолжай приключение!', 'ПРОДОЛЖИТЬ', '⭐'); }
-      else if (state === 'paused') { ui.endScreen.classList.add('hidden'); state = 'playing'; }
+      if (state === 'playing') { state = 'paused'; bgmAudio.pause(); showEnd('Пауза', 'Передохни и продолжай приключение!', 'ПРОДОЛЖИТЬ', '⭐'); }
+      else if (state === 'paused') { ui.endScreen.classList.add('hidden'); state = 'playing'; if (musicOn) bgmAudio.play().catch(() => {}); }
     });
     ui.startBtn.addEventListener('click', () => {
       if (ui.startBtn.disabled) return;
@@ -1212,17 +1226,8 @@
       if (pony.mesh) worldGrp.remove(pony.mesh);
       const m = cloneModel(`pony_${selectedPonyKey}`, true);
       m.scale.setScalar(1.08);
-      // Hide old rigid flank-glued blaster and attach the levitating Golden Magic Star-Pistol!
-      const oldBlaster = m.getObjectByName('Blaster');
-      if (oldBlaster) oldBlaster.visible = false;
-      if (MODEL_TEMPLATES.prop_magic_blaster) {
-        const floatGun = cloneModel('prop_magic_blaster', false);
-        floatGun.name = 'FloatBlaster';
-        floatGun.scale.setScalar(0.95);
-        floatGun.position.set(1.02, 1.38, -0.45);
-        m.add(floatGun);
-        pony.floatGun = floatGun;
-      } else pony.floatGun = null;
+      // Keep the clean fitted side Blaster snugly attached on her golden saddle!
+      pony.floatGun = null;
       m.position.set(pony.x, pony.y, pony.z);
       m.rotation.y = -pony.yaw;
       worldGrp.add(m);
@@ -1389,7 +1394,7 @@
         if (!st.night) {
           const rayMat = new THREE.MeshBasicMaterial({
             color: st.ground === 'field' ? 0xffe4a0 : 0xfff8d4,
-            transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+            transparent: true, opacity: 0.075, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
           });
           for (let i = 0; i < 4; i++) {
             const beam = new THREE.Mesh(new THREE.PlaneGeometry(5.5 + i * 1.4, 46), rayMat);
@@ -1584,9 +1589,12 @@
       updateHUD();
       if (!menuPreview) {
         state = 'playing';
+        playStageMusic(idx);
         showBanner(st.skyMode
           ? `${st.name} — Летай сквозь радужные кольца! (E/Q высота)`
           : `${st.name} — Победи ${stageTotalMonsters} монстров! (E — взлёт!)`, 3.4);
+      } else {
+        bgmAudio.pause();
       }
     }
 
@@ -1679,21 +1687,26 @@
       pony.fireCd = spec.fireRate;
       pony.recoil = 0.22;
 
-      // Gentle magnetic auto-aim toward closest monster ahead so kids feel heroic!
+      // Smart aiming: Mouse click shoots directly where you point; Space auto-targets nearest monster!
       let yaw = pony.yaw;
-      let bestAng = 0.32;
-      for (const m of monsters) {
-        if (m.dying) continue;
-        const dx = m.x - pony.x, dz = m.z - pony.z, d = Math.hypot(dx, dz);
-        if (d > 28 || d < 0.7) continue;
-        let diff = Math.atan2(dx, -dz) - pony.yaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        if (Math.abs(diff) < bestAng) { bestAng = Math.abs(diff); yaw = Math.atan2(dx, -dz); }
+      if (mouseFire && mouseActive) {
+        aimPlane.constant = -(pony.y + 1.32);
+        raycaster.setFromCamera({ x: mouseAimX, y: mouseAimY }, camera);
+        if (raycaster.ray.intersectPlane(aimPlane, aimHit)) {
+          yaw = Math.atan2(aimHit.x - pony.x, -(aimHit.z - pony.z));
+          pony.yaw = yaw;
+        }
+      } else {
+        let bestD = 32;
+        for (const m of monsters) {
+          if (m.dying) continue;
+          const d = Math.hypot(m.x - pony.x, m.z - pony.z);
+          if (d < bestD) { bestD = d; yaw = Math.atan2(m.x - pony.x, -(m.z - pony.z)); }
+        }
       }
-      const fx = Math.sin(pony.yaw), fz = -Math.cos(pony.yaw);
-      const sx = pony.x + fx * 1.1 + Math.cos(pony.yaw) * 0.45;
-      const sz = pony.z + fz * 1.1 + Math.sin(pony.yaw) * 0.45;
+      const fx = Math.sin(yaw), fz = -Math.cos(yaw);
+      const sx = pony.x + fx * 1.15;
+      const sz = pony.z + fz * 1.15;
 
       const makeBolt = (ang, colHex, spd, dmg, r, splash) => {
         const by = pony.y + 1.32;
@@ -1840,8 +1853,10 @@
       // Blaster recoil
       if (r.blaster) r.blaster.position.z = pony.recoil * 0.42;
 
-      // Blink when invulnerable after taking damage
-      pony.mesh.visible = !(pony.invuln > 0 && Math.floor(time * 18) % 2 === 0);
+      // Gentle pink invulnerability blink (never fully disappears!)
+      pony.mesh.visible = true;
+      if (pony.invuln > 0 && Math.floor(time * 16) % 2 === 0) setGroupFlash(pony.mesh, true, 0xff5599);
+      else if (pony.invuln <= 0.12) setGroupFlash(pony.mesh, false);
 
       // Puddle water splashes when galloping over cobblestones!
       if (running && !airborne && state === 'playing' && puddles.length > 0) {
@@ -1987,21 +2002,30 @@
         }
       }
 
-      let turnIn = 0;
-      if (keys['arrowleft'] || keys['a'] || keys['ф']) turnIn -= 1;
-      if (keys['arrowright'] || keys['d'] || keys['в']) turnIn += 1;
-      pony.yaw += turnIn * 2.4 * dt;
-
-      let moveIn = 0;
-      if (keys['arrowup'] || keys['w'] || keys['ц']) moveIn += 1;
-      if (keys['arrowdown'] || keys['s'] || keys['ы']) moveIn -= 1;
-      const sprinting = (!!keys['shift'] && moveIn > 0) || pony.boostT > 0;
+      // Effortless modern directional movement (Arrows / WASD move immediately in ANY direction + diagonal!)
+      let moveX = 0, moveZ = 0;
+      if (keys['arrowleft']  || keys['a'] || keys['ф']) moveX -= 1;
+      if (keys['arrowright'] || keys['d'] || keys['в']) moveX += 1;
+      if (keys['arrowup']    || keys['w'] || keys['ц']) moveZ -= 1;
+      if (keys['arrowdown']  || keys['s'] || keys['ы']) moveZ += 1;
+      const mag = Math.hypot(moveX, moveZ);
+      const sprinting = (!!keys['shift'] && mag > 0) || pony.boostT > 0;
       const boostMul = pony.boostT > 0 ? 1.45 : 1.0;
-      const targetSpd = moveIn * (sprinting ? pony.spec.sprint : pony.spec.speed) * boostMul;
-      pony.speed += (targetSpd - pony.speed) * Math.min(1, dt * 12);
+      const targetSpd = mag > 0 ? (sprinting ? pony.spec.sprint : pony.spec.speed) * boostMul : 0;
+      pony.speed += (targetSpd - pony.speed) * Math.min(1, dt * 13);
 
-      pony.x += Math.sin(pony.yaw) * pony.speed * dt;
-      pony.z += -Math.cos(pony.yaw) * pony.speed * dt;
+      if (mag > 0) {
+        const nx = moveX / mag, nz = moveZ / mag;
+        pony.x += nx * pony.speed * dt;
+        pony.z += nz * pony.speed * dt;
+        // Smoothly turn the pony to face wherever she is running!
+        const targetYaw = Math.atan2(nx, -nz);
+        let diff = targetYaw - pony.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        pony.yaw += diff * Math.min(1, dt * 12);
+      }
+
       // Flying over 2.0 altitude lets you soar right over houses, trees & fences!
       if (pony.y < 2.2) resolveWorld(pony, 0.85);
       else {
@@ -2014,7 +2038,7 @@
       if (pony.mesh) {
         pony.mesh.position.set(pony.x, pony.y, pony.z);
         pony.mesh.rotation.y = -pony.yaw;
-        pony.mesh.rotation.z = -turnIn * 0.09 * (Math.abs(pony.speed) / 10);
+        pony.mesh.rotation.z = -moveX * 0.08 * (Math.abs(pony.speed) / 10);
         pony.mesh.rotation.x = Math.max(-0.22, Math.min(0.22, (pony.flyTargetY - pony.y) * 0.08));
       }
       if (groundShadowMesh) {
@@ -2044,35 +2068,19 @@
         }
       }
 
-      // Smooth third-person camera following pony height!
-      const fx = Math.sin(pony.yaw), fz = -Math.cos(pony.yaw);
-      const cDist = sprinting ? 8.2 : 7.2;
-      const tx = Math.max(-hs + 1.5, Math.min(hs - 1.5, pony.x - fx * cDist));
-      const tz = Math.max(-hs + 1.5, Math.min(hs - 1.5, pony.z - fz * cDist));
-      const k = Math.min(1, dt * 9.0);
+      // Comfortable steady storybook camera following smoothly behind pony (no disorienting spinning!)
+      const cDist = sprinting ? 11.2 : 10.2;
+      const tx = Math.max(-hs + 2, Math.min(hs - 2, pony.x * 0.85));
+      const tz = Math.max(-hs + 6, Math.min(hs + 11, pony.z + cDist));
+      const k = Math.min(1, dt * 7.5);
       camera.position.x += (tx - camera.position.x) * k;
       camera.position.z += (tz - camera.position.z) * k;
-      camera.position.y += ((pony.y + (sprinting ? 3.8 : 4.1)) - camera.position.y) * k;
+      camera.position.y += ((pony.y + (sprinting ? 6.4 : 6.0)) - camera.position.y) * k;
       const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0;
       const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0;
-      camera.lookAt(pony.x + fx * 4.8 + sx, pony.y + 1.55 + sy, pony.z + fz * 4.8);
-      camera.fov += ((sprinting ? 64 : 56) - camera.fov) * Math.min(1, dt * 6);
+      camera.lookAt(pony.x * 0.85 + sx, pony.y + 1.2 + sy, pony.z - 5.2);
+      camera.fov += ((sprinting ? 60 : 54) - camera.fov) * Math.min(1, dt * 6);
       camera.updateProjectionMatrix();
-
-      // Update guiding 3D golden arrow pointing to nearest monster OR nearest badge!
-      let gTarget = null, bestD = 9999;
-      if (phase === 'combat') {
-        for (const m of monsters) { if (m.dying) continue; const d = Math.hypot(m.x - pony.x, m.z - pony.z); if (d < bestD) { bestD = d; gTarget = m; } }
-        arrowMat.color.setHex(0xff6ec7); arrowMat.emissive.setHex(0xff4da6);
-      } else {
-        for (const b of badges) { if (b.collected) continue; const d = Math.hypot(b.x - pony.x, b.z - pony.z); if (d < bestD) { bestD = d; gTarget = b; } }
-        arrowMat.color.setHex(0xffe066); arrowMat.emissive.setHex(0xffc830);
-      }
-      if (gTarget) {
-        guideGrp.visible = true;
-        guideGrp.position.set(pony.x, pony.y + 3.05 + Math.sin(time * 4.5) * 0.14, pony.z);
-        guideGrp.rotation.y = -Math.atan2(gTarget.x - pony.x, -(gTarget.z - pony.z));
-      } else guideGrp.visible = false;
 
       // Update obstacles (hit shake, flash reset, smoke on damaged/collapsed!)
       smokeAccum += dt;

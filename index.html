@@ -1207,6 +1207,14 @@
       }
     });
     window.addEventListener('mouseup', () => { mouseFire = false; });
+    window.addEventListener('pointerup', () => { mouseFire = false; touchFire = false; });
+    window.addEventListener('pointercancel', () => { mouseFire = false; touchFire = false; });
+    canvas.addEventListener('mouseleave', () => { mouseFire = false; });
+    window.addEventListener('blur', () => {
+      mouseFire = false; touchFire = false;
+      for (const k in keys) keys[k] = false;
+      resetJoy();
+    });
     ui.flyBtn.addEventListener('click', () => { ensureAudio(); toggleFlight(); });
 
     document.querySelectorAll('.pony-card').forEach((card) => {
@@ -1264,7 +1272,7 @@
       ui.joyKnob.style.transform = `translate(${dx}px, ${dy}px)`;
       joyX = dx / maxR; joyY = dy / maxR;
     };
-    const resetJoy = () => { joyActiveId = null; joyX = 0; joyY = 0; ui.joyKnob.style.transform = 'translate(0, 0)'; };
+    function resetJoy() { joyActiveId = null; joyX = 0; joyY = 0; ui.joyKnob.style.transform = 'translate(0, 0)'; }
     ui.joyBase.addEventListener('pointerdown', (e) => { ensureAudio(); joyActiveId = e.pointerId; ui.joyBase.setPointerCapture(e.pointerId); updateJoy(e.clientX, e.clientY); });
     ui.joyBase.addEventListener('pointermove', (e) => { if (e.pointerId === joyActiveId) updateJoy(e.clientX, e.clientY); });
     ui.joyBase.addEventListener('pointerup', resetJoy);
@@ -1388,6 +1396,7 @@
       m.rotation.y = -pony.yaw;
       worldGrp.add(m);
       pony.mesh = m;
+      pony.mesh.rotation.order = 'YXZ';
       pony.rig = grabRig(m);
     }
 
@@ -1876,14 +1885,14 @@
       pony.fireCd = spec.fireRate;
       pony.recoil = 0.22;
 
-      // Smart aiming: Mouse click shoots directly where you point; Space auto-targets nearest monster!
+      // Smart aiming: shoot cleanly toward cursor (on click) OR nearest monster (Space),
+      // WITHOUT snapping pony.yaw violently while running!
       let yaw = pony.yaw;
       if (mouseFire && mouseActive) {
         aimPlane.constant = -(pony.y + 1.32);
         raycaster.setFromCamera({ x: mouseAimX, y: mouseAimY }, camera);
         if (raycaster.ray.intersectPlane(aimPlane, aimHit)) {
           yaw = Math.atan2(aimHit.x - pony.x, -(aimHit.z - pony.z));
-          pony.yaw = yaw;
         }
       } else {
         let bestD = 32;
@@ -1893,6 +1902,8 @@
           if (d < bestD) { bestD = d; yaw = Math.atan2(m.x - pony.x, -(m.z - pony.z)); }
         }
       }
+      // Remember gentle aim yaw only when standing still so running direction ALWAYS owns pony rotation!
+      pony.lastAimYaw = yaw;
       const fx = Math.sin(yaw), fz = -Math.cos(yaw);
       const sx = pony.x + fx * 1.15;
       const sz = pony.z + fz * 1.15;
@@ -2245,28 +2256,35 @@
         }
       }
 
-      // Effortless modern directional movement (Arrows / WASD / Virtual Joystick -> ANY direction + diagonal!)
+      // Effortless steady movement (Arrows / WASD / Virtual Joystick -> ANY direction + diagonal!)
       let moveX = joyX, moveZ = joyY;
       if (keys['arrowleft']  || keys['a'] || keys['ф']) moveX -= 1;
       if (keys['arrowright'] || keys['d'] || keys['в']) moveX += 1;
       if (keys['arrowup']    || keys['w'] || keys['ц']) moveZ -= 1;
       if (keys['arrowdown']  || keys['s'] || keys['ы']) moveZ += 1;
-      const mag = Math.hypot(moveX, moveZ);
+      const rawMag = Math.hypot(moveX, moveZ);
+      const mag = rawMag > 0.14 ? rawMag : 0; // deadzone eliminates jitter!
       const sprinting = (!!keys['shift'] && mag > 0) || pony.boostT > 0;
       const boostMul = pony.boostT > 0 ? 1.45 : 1.0;
       const targetSpd = mag > 0 ? (sprinting ? pony.spec.sprint : pony.spec.speed) * boostMul : 0;
       pony.speed += (targetSpd - pony.speed) * Math.min(1, dt * 13);
 
+      // Desired facing: ONLY from movement direction; if standing still AND actively aiming, gently turn toward aim!
+      let wantYaw = null;
       if (mag > 0) {
-        const nx = moveX / mag, nz = moveZ / mag;
+        const nx = moveX / rawMag, nz = moveZ / rawMag;
         pony.x += nx * pony.speed * dt;
         pony.z += nz * pony.speed * dt;
-        // Smoothly turn the pony to face wherever she is running!
-        const targetYaw = Math.atan2(nx, -nz);
-        let diff = targetYaw - pony.yaw;
+        wantYaw = Math.atan2(nx, -nz);
+      } else if ((mouseFire || touchFire) && pony.lastAimYaw !== undefined) {
+        wantYaw = pony.lastAimYaw;
+      }
+      if (wantYaw !== null) {
+        let diff = wantYaw - pony.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
-        pony.yaw += diff * Math.min(1, dt * 12);
+        const turnRate = mag > 0 ? 11.0 : 7.5;
+        pony.yaw += diff * Math.min(1, dt * turnRate);
       }
 
       // Flying over 2.0 altitude lets you soar right over houses, trees & fences!
@@ -2281,8 +2299,8 @@
       if (pony.mesh) {
         pony.mesh.position.set(pony.x, pony.y, pony.z);
         pony.mesh.rotation.y = -pony.yaw;
-        pony.mesh.rotation.z = -moveX * 0.08 * (Math.abs(pony.speed) / 10);
-        pony.mesh.rotation.x = Math.max(-0.22, Math.min(0.22, (pony.flyTargetY - pony.y) * 0.08));
+        pony.mesh.rotation.z = mag > 0 ? Math.max(-0.07, Math.min(0.07, -moveX * 0.05)) : 0;
+        pony.mesh.rotation.x = Math.max(-0.18, Math.min(0.18, (pony.flyTargetY - pony.y) * 0.07));
       }
       if (groundShadowMesh) {
         groundShadowMesh.position.set(pony.x, 0.05, pony.z);

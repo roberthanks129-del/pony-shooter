@@ -3,66 +3,77 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Пони-Магия 3D v5 — Луга, Поля и Замок Дружбы</title>
-  <script src="assets.js"></script>
+  <title>Пони-Магия 3D v6 — Настоящее 3D (Blender)</title>
+  <script src="vendor/three.min.js"></script>
+  <script src="vendor/GLTFLoader.js"></script>
+  <script src="models_bundle.js"></script>
   <style>
     :root {
-      --panel: rgba(34, 20, 62, 0.78);
-      --border: rgba(255, 232, 250, 0.48);
+      --panel: rgba(38, 22, 72, 0.80);
+      --border: rgba(255, 236, 252, 0.55);
       --gold: #ffe066;
       --pink: #ff6ec7;
       --cyan: #67f0ff;
       --text: #fffaff;
-      --muted: #f0dffb;
+      --muted: #f2e4fc;
     }
-
     * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
-
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%;
-      overflow: hidden; background: #1e1340;
+      overflow: hidden; background: #26164a;
       font-family: 'Segoe UI', 'Trebuchet MS', system-ui, -apple-system, sans-serif;
       color: var(--text);
     }
+    canvas#game { display: block; width: 100vw; height: 100vh; }
 
-    canvas#gl { display: block; width: 100vw; height: 100vh; }
+    /* Screen-space floating numbers & HP bars */
+    #fx-layer {
+      position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 8;
+    }
+    .dmg-num {
+      position: absolute; font-weight: 900; font-size: 18px;
+      text-shadow: 0 2px 6px rgba(0,0,0,0.65), 0 0 10px rgba(255,220,120,0.4);
+      transform: translate(-50%, -50%); will-change: transform, opacity;
+      white-space: nowrap;
+    }
+    .world-bar {
+      position: absolute; width: 46px; height: 6px;
+      background: rgba(20, 10, 36, 0.72); border: 1px solid rgba(255,255,255,0.55);
+      border-radius: 99px; transform: translate(-50%, -50%); overflow: hidden;
+    }
+    .world-bar > div { height: 100%; border-radius: 99px; }
 
     canvas#minimap {
-      position: fixed; top: 14px; right: 14px; width: 138px; height: 138px;
-      border-radius: 20px; border: 2px solid rgba(255, 236, 252, 0.58);
-      background: rgba(28, 18, 54, 0.72); backdrop-filter: blur(8px);
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
-      z-index: 12; pointer-events: none;
+      position: fixed; top: 14px; right: 14px; width: 136px; height: 136px;
+      border-radius: 20px; border: 2px solid rgba(255, 240, 252, 0.65);
+      background: rgba(30, 18, 58, 0.72); backdrop-filter: blur(8px);
+      box-shadow: 0 8px 28px rgba(0,0,0,0.32); z-index: 12; pointer-events: none;
     }
 
     #hud {
-      position: fixed; top: 14px; left: 14px; right: 168px;
+      position: fixed; top: 14px; left: 14px; right: 166px;
       display: flex; flex-direction: column; gap: 8px;
       align-items: flex-start; pointer-events: none; z-index: 12;
     }
-
     .hud-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; pointer-events: auto; }
-
     .pill {
       background: var(--panel); border: 1.5px solid var(--border);
       backdrop-filter: blur(10px); border-radius: 15px; padding: 6px 13px;
       display: flex; align-items: center; gap: 8px;
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28);
-      font-weight: 800; font-size: 13.5px; letter-spacing: 0.2px;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.24);
+      font-weight: 800; font-size: 13.5px;
     }
-
     .pill.phase {
-      border-color: rgba(255, 224, 102, 0.75);
-      background: linear-gradient(90deg, rgba(78, 36, 118, 0.88), rgba(40, 22, 82, 0.88));
+      border-color: rgba(255, 224, 102, 0.8);
+      background: linear-gradient(90deg, rgba(96, 40, 138, 0.88), rgba(46, 24, 92, 0.88));
     }
     .pill.phase.collect {
-      border-color: rgba(103, 240, 255, 0.92);
-      box-shadow: 0 0 24px rgba(103, 240, 255, 0.42);
+      border-color: rgba(103, 240, 255, 0.95);
+      box-shadow: 0 0 22px rgba(103, 240, 255, 0.45);
     }
-
     .bar-wrap {
-      width: 96px; height: 11px; background: rgba(255,255,255,0.18);
-      border-radius: 99px; overflow: hidden; border: 1px solid rgba(255,255,255,0.28);
+      width: 98px; height: 11px; background: rgba(255,255,255,0.18);
+      border-radius: 99px; overflow: hidden; border: 1px solid rgba(255,255,255,0.3);
     }
     .bar-fill { height: 100%; border-radius: 99px; transition: width 0.14s ease-out; }
     .bar-hp { background: linear-gradient(90deg, #ff477e, #ff99b8); }
@@ -77,20 +88,20 @@
     .icon-btn:hover { transform: translateY(-1px); border-color: var(--gold); }
 
     #banner {
-      position: fixed; top: 92px; left: 50%; transform: translateX(-50%) translateY(-16px);
+      position: fixed; top: 96px; left: 50%; transform: translateX(-50%) translateY(-18px);
       opacity: 0; pointer-events: none;
-      background: linear-gradient(90deg, rgba(255, 110, 199, 0.94), rgba(122, 82, 255, 0.94));
+      background: linear-gradient(90deg, rgba(255, 110, 199, 0.96), rgba(122, 82, 255, 0.96));
       border: 2px solid rgba(255, 244, 179, 0.95);
-      border-radius: 99px; padding: 10px 26px; font-weight: 800; font-size: 17px;
+      border-radius: 99px; padding: 10px 26px; font-weight: 900; font-size: 17px;
       box-shadow: 0 12px 36px rgba(255, 110, 199, 0.5);
       transition: opacity 0.25s ease, transform 0.25s ease; z-index: 16; white-space: nowrap;
     }
     #banner.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
     #boss-bar {
-      position: fixed; bottom: 52px; left: 50%; transform: translateX(-50%);
-      width: min(440px, 86vw); background: rgba(24, 10, 44, 0.86);
-      border: 2px solid rgba(255, 92, 168, 0.82); border-radius: 18px;
+      position: fixed; bottom: 54px; left: 50%; transform: translateX(-50%);
+      width: min(440px, 86vw); background: rgba(24, 10, 44, 0.88);
+      border: 2px solid rgba(255, 92, 168, 0.85); border-radius: 18px;
       padding: 8px 14px; backdrop-filter: blur(8px);
       box-shadow: 0 8px 30px rgba(255, 60, 140, 0.42); z-index: 12; display: none;
     }
@@ -100,103 +111,111 @@
 
     #hint {
       position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
-      background: rgba(24, 14, 48, 0.72); border: 1px solid rgba(255, 232, 252, 0.34);
+      background: rgba(24, 14, 48, 0.72); border: 1px solid rgba(255, 236, 252, 0.36);
       backdrop-filter: blur(8px); border-radius: 99px; padding: 5px 16px;
-      font-size: 12.5px; font-weight: 600; color: rgba(255, 248, 255, 0.94);
+      font-size: 12.5px; font-weight: 700; color: rgba(255, 248, 255, 0.95);
       pointer-events: none; white-space: nowrap; z-index: 12;
+    }
+
+    #hurt-vignette {
+      position: fixed; inset: 0; pointer-events: none; z-index: 10; opacity: 0;
+      box-shadow: inset 0 0 110px 42px rgba(255, 48, 108, 0.85);
+      transition: opacity 0.08s linear;
     }
 
     .overlay {
       position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
-      background: radial-gradient(circle at center, rgba(46, 22, 86, 0.24), rgba(14, 8, 32, 0.68));
-      backdrop-filter: blur(3px); z-index: 30; padding: 16px;
+      background: radial-gradient(circle at center, rgba(46, 22, 86, 0.18), rgba(16, 8, 36, 0.58));
+      backdrop-filter: blur(2.5px); z-index: 30; padding: 16px;
     }
     .overlay.hidden { display: none; }
 
     .card {
-      width: min(740px, 100%);
-      background: linear-gradient(180deg, rgba(48, 24, 92, 0.88), rgba(24, 14, 52, 0.92));
-      border: 2px solid rgba(255, 226, 252, 0.52);
-      backdrop-filter: blur(14px); border-radius: 30px; padding: 24px 26px;
-      box-shadow: 0 28px 80px rgba(0,0,0,0.52), 0 0 42px rgba(255,110,199,0.22);
+      width: min(720px, 100%);
+      background: linear-gradient(180deg, rgba(52, 26, 98, 0.88), rgba(26, 14, 54, 0.92));
+      border: 2px solid rgba(255, 230, 252, 0.58);
+      backdrop-filter: blur(14px); border-radius: 30px; padding: 22px 26px;
+      box-shadow: 0 28px 80px rgba(0,0,0,0.48), 0 0 42px rgba(255,110,199,0.25);
       text-align: center;
     }
-
     h1 {
       margin: 0 0 6px; font-size: clamp(28px, 4.6vw, 42px);
       background: linear-gradient(90deg, #ffe066, #ff85d0, #72f2ff);
       -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     }
-    .subtitle { margin: 0 0 16px; color: var(--muted); font-size: 14.5px; line-height: 1.45; }
+    .subtitle { margin: 0 0 14px; color: var(--muted); font-size: 14.5px; line-height: 1.45; }
 
     .pony-picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }
     .pony-card {
-      background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.09); border: 2px solid rgba(255,255,255,0.24);
       border-radius: 22px; padding: 10px 8px 12px; cursor: pointer;
       transition: transform 0.14s, border-color 0.14s, background 0.14s, box-shadow 0.14s;
     }
-    .pony-card:hover { transform: translateY(-3px); background: rgba(255,255,255,0.14); }
+    .pony-card:hover { transform: translateY(-3px); background: rgba(255,255,255,0.16); }
     .pony-card.selected {
-      border-color: var(--gold); background: rgba(255, 224, 102, 0.18);
-      box-shadow: 0 0 24px rgba(255, 224, 102, 0.34);
+      border-color: var(--gold); background: rgba(255, 224, 102, 0.20);
+      box-shadow: 0 0 24px rgba(255, 224, 102, 0.38);
     }
     .pony-preview {
-      width: 92px; height: 92px; margin: 0 auto 4px; display: block;
-      border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0.24), rgba(255,255,255,0.04));
-      border: 2px solid rgba(255,255,255,0.45);
+      width: 96px; height: 96px; margin: 0 auto 6px; display: block;
+      border-radius: 50%; background: radial-gradient(circle, rgba(255,255,255,0.32), rgba(110,190,255,0.16));
+      border: 2px solid rgba(255,255,255,0.52); object-fit: cover;
     }
-    .pony-name { font-weight: 800; font-size: 15.5px; margin-bottom: 2px; }
+    .pony-name { font-weight: 900; font-size: 15.5px; margin-bottom: 2px; }
     .pony-perk { font-size: 11.8px; color: var(--muted); }
 
-    .diff-row { display: flex; justify-content: center; gap: 10px; margin-bottom: 18px; flex-wrap: wrap; }
+    .diff-row { display: flex; justify-content: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
     .diff-btn {
       background: rgba(255,255,255,0.09); border: 2px solid rgba(255,255,255,0.24);
       color: #fff; font-weight: 800; font-size: 13.5px; padding: 8px 18px;
       border-radius: 99px; cursor: pointer; transition: all 0.14s;
     }
-    .diff-btn:hover { background: rgba(255,255,255,0.16); }
+    .diff-btn:hover { background: rgba(255,255,255,0.17); }
     .diff-btn.selected {
-      border-color: var(--gold); background: linear-gradient(90deg, rgba(255,110,199,0.5), rgba(255,204,70,0.4));
-      box-shadow: 0 0 18px rgba(255,224,102,0.28);
+      border-color: var(--gold); background: linear-gradient(90deg, rgba(255,110,199,0.55), rgba(255,204,70,0.45));
+      box-shadow: 0 0 18px rgba(255,224,102,0.3);
     }
 
     .primary-btn {
       background: linear-gradient(90deg, #ff5fb8, #9b5cff, #38e4ff);
       background-size: 180% 100%; border: none; color: #fff;
-      font-weight: 800; font-size: 18px; padding: 13px 42px;
+      font-weight: 900; font-size: 18px; padding: 13px 44px;
       border-radius: 99px; cursor: pointer;
-      box-shadow: 0 12px 34px rgba(255, 95, 184, 0.48);
+      box-shadow: 0 12px 34px rgba(255, 95, 184, 0.5);
       transition: transform 0.12s, background-position 0.3s;
     }
     .primary-btn:hover { transform: translateY(-2px); background-position: 100% 0; }
+    .primary-btn:disabled { opacity: 0.55; cursor: wait; }
 
     .stats-row { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin: 16px 0 20px; }
     .stat-box {
-      background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.11); border: 1px solid rgba(255,255,255,0.24);
       border-radius: 16px; padding: 10px 18px; min-width: 108px;
     }
-    .stat-box .val { font-size: 24px; font-weight: 800; color: var(--gold); }
+    .stat-box .val { font-size: 24px; font-weight: 900; color: var(--gold); }
     .stat-box .lbl { font-size: 12px; color: var(--muted); }
 
     @media (max-width: 680px) {
       .pony-picker { grid-template-columns: 1fr; }
       .pony-preview { width: 64px; height: 64px; }
-      canvas#minimap { width: 98px; height: 98px; }
-      #hud { right: 120px; }
+      canvas#minimap { width: 96px; height: 96px; }
+      #hud { right: 118px; }
       #hint { font-size: 10.5px; padding: 4px 10px; }
       .bar-wrap { width: 62px; }
     }
   </style>
 </head>
 <body>
-  <canvas id="gl"></canvas>
-  <canvas id="minimap" width="138" height="138"></canvas>
+  <canvas id="game"></canvas>
+  <div id="fx-layer"></div>
+  <div id="hurt-vignette"></div>
+  <canvas id="minimap" width="136" height="136"></canvas>
 
   <div id="hud">
     <div class="hud-row">
       <div class="pill" id="stage-text">Луга Понивилля</div>
-      <div class="pill phase" id="phase-text">⚔️ Монстры: 0 / 8</div>
-      <div class="pill" style="color: var(--gold);" id="badge-pill">💎 Значки: 0 / 4</div>
+      <div class="pill phase" id="phase-text">⚔️ Волна 1/2 • 0 / 18</div>
+      <div class="pill" style="color: var(--gold);" id="badge-pill">💎 0 / 4</div>
       <div class="pill" id="diff-pill" style="color: #ffb3e6;">Обычная</div>
       <button id="sound-btn" class="icon-btn" title="Звук">🔊</button>
       <button id="pause-btn" class="icon-btn" title="Пауза">⏸️</button>
@@ -205,12 +224,12 @@
       <div class="pill">
         <span>❤️</span>
         <div class="bar-wrap"><div id="hp-fill" class="bar-fill bar-hp"></div></div>
-        <span id="hp-text">115</span>
+        <span id="hp-text">120</span>
       </div>
       <div class="pill">
         <span>⚡</span>
-        <div class="bar-wrap"><div id="en-fill" class="bar-fill bar-en" style="width: 35%;"></div></div>
-        <span id="en-text">35%</span>
+        <div class="bar-wrap"><div id="en-fill" class="bar-fill bar-en" style="width: 40%;"></div></div>
+        <span id="en-text">40%</span>
       </div>
       <div class="pill" style="color: var(--cyan);">★ <span id="score-text">0</span></div>
       <div class="pill" id="combo-pill" style="color: #ffe066; display:none;">×2</div>
@@ -220,36 +239,36 @@
   <div id="banner"></div>
 
   <div id="boss-bar">
-    <div class="label"><span>👑 Повелитель Теней</span><span id="boss-hp-txt">520</span></div>
+    <div class="label"><span>👑 Повелитель Теней</span><span id="boss-hp-txt">560</span></div>
     <div class="track"><div id="boss-hp-fill" class="fill"></div></div>
   </div>
 
   <div id="hint">
-    Стрелки ↑↓ — бег • Стрелки ←→ — поворот • Пробел / клик — огонь • Shift — турбо-уклон • R — радужная волна
+    Стрелки ↑↓ — бег • Стрелки ←→ — поворот • Пробел / клик — огонь • Shift — турбо • R — радужная волна
   </div>
 
   <!-- Start Screen -->
   <div id="start-screen" class="overlay">
     <div class="card">
-      <h1>Пони-Магия 3D <span style="font-size:0.55em;vertical-align:super;opacity:0.9;">v5</span></h1>
+      <h1>Пони-Магия 3D <span style="font-size:0.52em;vertical-align:super;opacity:0.95;">v6</span></h1>
       <p class="subtitle">
-        <b>100% рисованные персонажи, враги, домики, деревья и Замок Дружбы</b> в живом 3D-мире!
-        Сначала одолей всех монстров на этапе, затем щиты откроются — собери все <b>Элементы-значки</b>.
+        <b>Настоящее 3D из Blender!</b> Живые анимированные пони (бегают ноги, машут крылья и хвост),
+        больше монстров волнами и <b>разрушаемые домики и деревья</b>!
       </p>
 
       <div class="pony-picker">
         <div class="pony-card selected" data-pony="twilight">
-          <canvas class="pony-preview" id="prev-twilight" width="128" height="128"></canvas>
+          <canvas class="pony-preview" id="prev-twilight" width="160" height="160"></canvas>
           <div class="pony-name">Искорка</div>
           <div class="pony-perk">Магический луч • быстрый огонь</div>
         </div>
         <div class="pony-card" data-pony="rainbow">
-          <canvas class="pony-preview" id="prev-rainbow" width="128" height="128"></canvas>
+          <canvas class="pony-preview" id="prev-rainbow" width="160" height="160"></canvas>
           <div class="pony-name">Радуга</div>
           <div class="pony-perk">Тройной веер • турбо-скорость</div>
         </div>
         <div class="pony-card" data-pony="sunny">
-          <canvas class="pony-preview" id="prev-sunny" width="128" height="128"></canvas>
+          <canvas class="pony-preview" id="prev-sunny" width="160" height="160"></canvas>
           <div class="pony-name">Искросолнце</div>
           <div class="pony-perk">Звёздный залп • взрывной урон</div>
         </div>
@@ -261,7 +280,7 @@
         <button class="diff-btn" data-diff="hard">🔥 Сложная</button>
       </div>
 
-      <button id="start-btn" class="primary-btn">ИГРАТЬ</button>
+      <button id="start-btn" class="primary-btn" disabled>Загрузка 3D…</button>
     </div>
   </div>
 
@@ -270,11 +289,12 @@
     <div class="card">
       <h1 id="end-title">Этап пройден!</h1>
       <p id="end-subtitle" class="subtitle">Все монстры побеждены, а значки собраны.</p>
-      <div id="stars-row" style="font-size: 32px; margin: 4px 0 6px;">⭐⭐⭐</div>
+      <div id="stars-row" style="font-size: 34px; margin: 4px 0 6px;">⭐⭐⭐</div>
       <div class="stats-row">
         <div class="stat-box"><div id="stat-score" class="val">0</div><div class="lbl">Очки</div></div>
         <div class="stat-box"><div id="stat-kills" class="val">0</div><div class="lbl">Монстры</div></div>
         <div class="stat-box"><div id="stat-badges" class="val">0</div><div class="lbl">Значки</div></div>
+        <div class="stat-box"><div id="stat-props" class="val">0</div><div class="lbl">Разрушено</div></div>
       </div>
       <button id="end-btn" class="primary-btn">ДАЛЬШЕ</button>
     </div>
@@ -309,22 +329,27 @@
       o.start(t); o.stop(t + dur + 0.02);
     }
     const sfx = {
-      shoot: () => tone(780, 260, 0.09, 'triangle', 0.05),
-      spread: () => { tone(540, 180, 0.11, 'triangle', 0.05); tone(960, 360, 0.08, 'sine', 0.04); },
+      shoot: () => tone(820, 290, 0.09, 'triangle', 0.05),
+      spread: () => { tone(560, 190, 0.11, 'triangle', 0.048); tone(980, 380, 0.08, 'sine', 0.038); },
       cannon: () => tone(340, 80, 0.19, 'sawtooth', 0.07),
-      hit: () => tone(280, 120, 0.06, 'square', 0.032),
-      kill: () => { tone(440, 160, 0.14, 'triangle', 0.06); tone(660, 990, 0.12, 'sine', 0.045, 0.03); },
+      hit: () => tone(290, 125, 0.06, 'square', 0.03),
+      crack: () => { tone(190, 75, 0.12, 'sawtooth', 0.055); tone(460, 180, 0.07, 'square', 0.03); },
+      collapse: () => { tone(140, 42, 0.34, 'sawtooth', 0.085); tone(260, 65, 0.25, 'triangle', 0.06, 0.05); },
+      kill: () => { tone(440, 170, 0.14, 'triangle', 0.06); tone(660, 1020, 0.12, 'sine', 0.045, 0.03); },
+      wave: () => [440, 554, 659].forEach((n, i) => tone(n, n * 1.04, 0.22, 'triangle', 0.06, i * 0.07)),
       unlock: () => [523, 659, 784, 1046, 1318].forEach((n, i) => tone(n, n * 1.03, 0.24, 'triangle', 0.065, i * 0.06)),
       badge: () => { tone(660, 990, 0.14, 'sine', 0.075); tone(990, 1320, 0.22, 'triangle', 0.07, 0.07); },
       pickup: () => tone(560, 980, 0.14, 'sine', 0.06),
       super: () => { tone(240, 980, 0.34, 'sawtooth', 0.07); tone(523, 1318, 0.35, 'triangle', 0.06, 0.05); },
       hurt: () => tone(160, 56, 0.22, 'sawtooth', 0.08),
-      telegraph: () => tone(420, 620, 0.11, 'sine', 0.045),
+      telegraph: () => tone(420, 640, 0.11, 'sine', 0.045),
       win: () => [523, 659, 784, 1046, 1318].forEach((n, i) => tone(n, n * 1.04, 0.28, 'triangle', 0.07, i * 0.08)),
     };
 
     // ==================== UI ====================
-    const glCanvas = document.getElementById('gl');
+    const canvas = document.getElementById('game');
+    const fxLayer = document.getElementById('fx-layer');
+    const hurtVig = document.getElementById('hurt-vignette');
     const mmCanvas = document.getElementById('minimap');
     const mm = mmCanvas.getContext('2d');
     const ui = {
@@ -354,6 +379,7 @@
       statScore: document.getElementById('stat-score'),
       statKills: document.getElementById('stat-kills'),
       statBadges: document.getElementById('stat-badges'),
+      statProps: document.getElementById('stat-props'),
     };
     let bannerTimer = 0;
     function showBanner(text, dur = 2.6) {
@@ -362,1043 +388,455 @@
       bannerTimer = dur;
     }
 
-    // ==================== MATH ====================
-    const Mat4 = {
-      identity: () => new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]),
-      mul(a, b, out = new Float32Array(16)) {
-        const a00=a[0],a01=a[1],a02=a[2],a03=a[3],
-              a10=a[4],a11=a[5],a12=a[6],a13=a[7],
-              a20=a[8],a21=a[9],a22=a[10],a23=a[11],
-              a30=a[12],a31=a[13],a32=a[14],a33=a[15];
-        for (let i = 0; i < 4; i++) {
-          const b0=b[i*4], b1=b[i*4+1], b2=b[i*4+2], b3=b[i*4+3];
-          out[i*4]   = b0*a00 + b1*a10 + b2*a20 + b3*a30;
-          out[i*4+1] = b0*a01 + b1*a11 + b2*a21 + b3*a31;
-          out[i*4+2] = b0*a02 + b1*a12 + b2*a22 + b3*a32;
-          out[i*4+3] = b0*a03 + b1*a13 + b2*a23 + b3*a33;
+    // ==================== THREE.JS SETUP ====================
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 0.94;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.25, 220);
+
+    // Bright storybook lighting (rich colors, zero washed-out glare!)
+    const hemiLight = new THREE.HemisphereLight(0xd8f0ff, 0x3f8a3c, 0.68);
+    scene.add(hemiLight);
+    const sunLight = new THREE.DirectionalLight(0xfff2c6, 1.12);
+    sunLight.position.set(22, 34, 18);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 4;
+    sunLight.shadow.camera.far = 110;
+    const shD = 34;
+    sunLight.shadow.camera.left = -shD; sunLight.shadow.camera.right = shD;
+    sunLight.shadow.camera.top = shD; sunLight.shadow.camera.bottom = -shD;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+    const rimLight = new THREE.DirectionalLight(0xd8a8ff, 0.32);
+    rimLight.position.set(-20, 14, -22);
+    scene.add(rimLight);
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // ==================== PROCEDURAL PAINTERLY GROUND (NO STRIPES!) ====================
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return () => {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function makeGrassTexture(baseHex, patchHex1, patchHex2, flowerCols, seed = 42) {
+      const S = 512;
+      const cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+      const c = cv.getContext('2d');
+      const rnd = mulberry32(seed);
+      c.fillStyle = baseHex; c.fillRect(0, 0, S, S);
+      // Soft overlapping watercolor grass patches (wrapping seamlessly!)
+      for (let i = 0; i < 240; i++) {
+        const x = rnd() * S, y = rnd() * S, rx = 18 + rnd() * 34, ry = 12 + rnd() * 24;
+        c.fillStyle = i % 2 === 0 ? patchHex1 : patchHex2;
+        c.globalAlpha = 0.22 + rnd() * 0.16;
+        for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+          if (x + ox < -60 || x + ox > S + 60 || y + oy < -60 || y + oy > S + 60) continue;
+          c.beginPath(); c.ellipse(x + ox, y + oy, rx, ry, rnd() * 3.14, 0, 7); c.fill();
         }
-        return out;
-      },
-      perspective(fov, aspect, near, far) {
-        const f = 1 / Math.tan(fov / 2), nf = 1 / (near - far);
-        return new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,(2*far*near)*nf,0]);
-      },
-      lookAt(ex, ey, ez, tx, ty, tz) {
-        let zx=ex-tx, zy=ey-ty, zz=ez-tz;
-        const zl=Math.hypot(zx,zy,zz)||1; zx/=zl; zy/=zl; zz/=zl;
-        let xx=zz, xy=0, xz=-zx;
-        const xl=Math.hypot(xx,xy,xz)||1; xx/=xl; xz/=xl;
-        const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
-        return new Float32Array([
-          xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
-          -(xx*ex+xy*ey+xz*ez), -(yx*ex+yy*ey+yz*ez), -(zx*ex+zy*ey+zz*ez), 1
-        ]);
-      },
-      trs(tx, ty, tz, rx, ry, rz, sx, sy, sz) {
-        const cx=Math.cos(rx), sinx=Math.sin(rx), cy=Math.cos(ry), siny=Math.sin(ry), cz=Math.cos(rz), sinz=Math.sin(rz);
-        return new Float32Array([
-          (cy*cz+siny*sinx*sinz)*sx, (cx*sinz)*sx, (-siny*cz+cy*sinx*sinz)*sx, 0,
-          (-cy*sinz+siny*sinx*cz)*sy, (cx*cz)*sy, (siny*sinz+cy*sinx*cz)*sy, 0,
-          (siny*cx)*sz, (-sinx)*sz, (cy*cx)*sz, 0,
-          tx, ty, tz, 1
-        ]);
       }
+      c.globalAlpha = 0.42;
+      // Soft little grass blades
+      for (let i = 0; i < 360; i++) {
+        const x = rnd() * S, y = rnd() * S;
+        c.strokeStyle = i % 2 === 0 ? patchHex1 : patchHex2;
+        c.lineWidth = 2;
+        c.beginPath(); c.moveTo(x, y); c.lineTo(x + (rnd() - 0.5) * 6, y - 5 - rnd() * 5); c.stroke();
+      }
+      // Cute tiny daisies & flowers
+      c.globalAlpha = 0.92;
+      for (let i = 0; i < 42; i++) {
+        const x = rnd() * S, y = rnd() * S, r = 2.5 + rnd() * 2.5;
+        const col = flowerCols[Math.floor(rnd() * flowerCols.length)];
+        c.fillStyle = col;
+        c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+        c.fillStyle = '#ffe066';
+        c.beginPath(); c.arc(x, y, r * 0.45, 0, 7); c.fill();
+      }
+      c.globalAlpha = 1;
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(9, 9);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    const GROUND_TEX = {
+      meadow: makeGrassTexture('#53b856', '#72d864', '#3d9942', ['#ffffff', '#ffe5ec', '#fff3b0'], 11),
+      field:  makeGrassTexture('#9dbd3f', '#c8cc52', '#70942e', ['#ffe066', '#ffd166', '#fff5cc'], 23),
+      castle: makeGrassTexture('#445299', '#5d6dc4', '#323c75', ['#ff99dd', '#72f2ff', '#ffffff'], 37),
     };
 
-    // ==================== WEBGL INIT ====================
-    const gl = glCanvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' });
-    if (!gl) { alert('Браузер не поддерживает WebGL.'); return; }
-
-    function compile(type, src) {
-      const s = gl.createShader(type);
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
-      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error('Shader error:', gl.getShaderInfoLog(s));
-      return s;
-    }
-    function makeProg(vs, fs) {
-      const p = gl.createProgram();
-      gl.attachShader(p, compile(gl.VERTEX_SHADER, vs));
-      gl.attachShader(p, compile(gl.FRAGMENT_SHADER, fs));
-      gl.linkProgram(p);
-      if (!gl.getProgramParameter(p, gl.LINK_STATUS)) console.error('Link error:', gl.getProgramInfoLog(p));
-      const u = {}, a = {};
-      for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) {
-        const info = gl.getActiveUniform(p, i);
-        u[info.name.replace(/\[0\]$/, '')] = gl.getUniformLocation(p, info.name);
-      }
-      for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_ATTRIBUTES); i++) {
-        const info = gl.getActiveAttrib(p, i);
-        a[info.name] = gl.getAttribLocation(p, info.name);
-      }
-      return { p, u, a };
-    }
-
-    // Sky Dome Shader (bright cartoon sky, clouds, sun/moon, subtle distant hills)
-    const SKY_VS = `
-      attribute vec2 aPos; varying vec2 vUV;
-      void main() { vUV = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.999, 1.0); }
-    `;
-    const SKY_FS = `
-      precision mediump float;
-      varying vec2 vUV;
-      uniform vec3 uTopCol, uMidCol, uHorizCol, uSunCol, uCloudCol, uHillCol;
-      uniform vec2 uSunPos;
-      uniform float uTime, uYaw, uNight;
-
-      float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-
-      void main() {
-        float y = clamp(vUV.y, 0.0, 1.0);
-        vec3 col = y < 0.5
-          ? mix(uHorizCol, uMidCol, smoothstep(0.0, 0.5, y))
-          : mix(uMidCol, uTopCol, smoothstep(0.5, 1.0, y));
-
-        // Twinkling stars on Castle twilight stage
-        if (uNight > 0.1) {
-          vec2 suv = vec2(vUV.x + uYaw * 0.14, vUV.y) * vec2(74.0, 40.0);
-          float h = hash(floor(suv));
-          if (h > 0.968 && y > 0.45) {
-            float d = length(fract(suv) - 0.5);
-            float tw = 0.55 + 0.45 * sin(uTime * 3.5 + h * 45.0);
-            col += vec3(1.0, 0.96, 0.85) * smoothstep(0.28, 0.0, d) * tw * uNight;
-          }
-        }
-
-        // Sun / Moon soft glow
-        vec2 sd = vec2((vUV.x - uSunPos.x) * 1.55, vUV.y - uSunPos.y);
-        float d = length(sd);
-        col += uSunCol * (smoothstep(0.11, 0.08, d) * 0.95 + exp(-d * 6.0) * 0.65 + exp(-d * 2.1) * 0.25);
-
-        // Fluffy cartoon clouds
-        float cx = fract(vUV.x + uYaw * 0.12 + uTime * 0.008);
-        float puff1 = smoothstep(0.14, 0.08, length(vec2((cx - 0.22) * 1.2, (y - 0.72) * 2.8)));
-        float puff2 = smoothstep(0.12, 0.06, length(vec2((cx - 0.30) * 1.2, (y - 0.76) * 2.8)));
-        float puff3 = smoothstep(0.15, 0.08, length(vec2((cx - 0.74) * 1.1, (y - 0.66) * 2.9)));
-        float puff4 = smoothstep(0.11, 0.05, length(vec2((cx - 0.81) * 1.2, (y - 0.70) * 2.9)));
-        float cloud = clamp(max(max(puff1, puff2), max(puff3, puff4)), 0.0, 1.0);
-        col = mix(col, uCloudCol, cloud * (uNight > 0.5 ? 0.32 : 0.82));
-
-        // Layered cartoon rolling hills along horizon
-        float hx = vUV.x * 6.0 + uYaw * 0.9;
-        float h1 = 0.49 + 0.045 * sin(hx * 1.2) + 0.025 * cos(hx * 2.7);
-        float h2 = 0.46 + 0.032 * sin(hx * 1.9 + 1.4);
-        if (y < h1) col = mix(col, uHillCol * 1.12, 0.62);
-        if (y < h2) col = mix(col, uHillCol * 0.85, 0.88);
-
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `;
-
-    // Ground & Reflective Puddle PBR Shader
-    const FLOOR_VS = `
-      attribute vec3 aPos; attribute vec2 aUV;
-      uniform mat4 uModel, uViewProj;
-      uniform vec2 uUVScale;
-      varying vec3 vWorldPos; varying vec2 vUV;
-      void main() {
-        vec4 wp = uModel * vec4(aPos, 1.0);
-        vWorldPos = wp.xyz;
-        vUV = aUV * uUVScale;
-        gl_Position = uViewProj * wp;
-      }
-    `;
-    const FLOOR_FS = `
-      precision mediump float;
-      varying vec3 vWorldPos; varying vec2 vUV;
-      uniform sampler2D uTex;
-      uniform vec3 uFogCol, uCamPos, uSunCol;
-      uniform float uFogDen, uTime, uMirror;
-
-      void main() {
-        vec3 base = texture2D(uTex, vUV).rgb;
-        // Glossy meadow stream / crystal courtyard reflection puddle mask
-        float p1 = sin(vWorldPos.x * 0.24 + cos(vWorldPos.z * 0.22) * 1.7);
-        float p2 = cos(vWorldPos.z * 0.31 - vWorldPos.x * 0.19);
-        float puddle = smoothstep(0.18, 0.62, p1 * 0.6 + p2 * 0.5) * uMirror;
-        float distPath = abs(vWorldPos.x);
-        float centerPath = smoothstep(5.8, 3.0, distPath);
-        puddle = max(puddle, centerPath * 0.42 * uMirror);
-
-        // Specular sunlight sparkle on puddles
-        float rip = sin(vWorldPos.x * 2.8 + uTime * 2.0) * cos(vWorldPos.z * 2.5 - uTime * 1.6);
-        base += uSunCol * max(0.0, rip) * 0.18 * puddle;
-
-        float dist = length(uCamPos - vWorldPos);
-        float fog = 1.0 - exp(-pow(max(dist * uFogDen, 0.0001), 1.45));
-        vec3 col = mix(base, uFogCol, clamp(fog, 0.0, 0.90));
-
-        float alpha = clamp(1.0 - puddle * 0.52, 0.48, 1.0);
-        gl_FragColor = vec4(col, alpha);
-      }
-    `;
-
-    // Hand-Drawn Sprite Standee Shader (crisp cartoon sprites with lighting tint, flash & fog!)
-    const SPR_VS = `
-      attribute vec3 aPos; attribute vec2 aUV;
-      uniform mat4 uModel, uViewProj;
-      uniform float uFlipX;
-      varying vec2 vUV; varying vec3 vWorldPos;
-      void main() {
-        vec4 wp = uModel * vec4(aPos, 1.0);
-        vWorldPos = wp.xyz;
-        vUV = vec2(uFlipX > 0.5 ? 1.0 - aUV.x : aUV.x, 1.0 - aUV.y);
-        gl_Position = uViewProj * wp;
-      }
-    `;
-    const SPR_FS = `
-      precision mediump float;
-      varying vec2 vUV; varying vec3 vWorldPos;
-      uniform sampler2D uTex;
-      uniform vec3 uTint, uFlashCol, uFogCol, uCamPos;
-      uniform float uFlash, uAlpha, uFogDen, uEmit;
-
-      void main() {
-        vec4 tx = texture2D(uTex, vUV);
-        if (tx.a < 0.08) discard;
-        vec3 col = tx.rgb * uTint * (1.0 + uEmit);
-        col = mix(col, uFlashCol, uFlash);
-        float dist = length(uCamPos - vWorldPos);
-        float fog = 1.0 - exp(-pow(max(dist * uFogDen, 0.0001), 1.45));
-        col = mix(col, uFogCol, clamp(fog * 0.72, 0.0, 0.80));
-        gl_FragColor = vec4(col, tx.a * uAlpha);
-      }
-    `;
-
-    // Additive Volumetric Light / Sparkle / Spell Shader
-    const ADD_VS = `
-      attribute vec3 aPos; attribute vec2 aUV;
-      uniform mat4 uModel, uViewProj;
-      varying vec2 vUV;
-      void main() { vUV = aUV; gl_Position = uViewProj * uModel * vec4(aPos, 1.0); }
-    `;
-    const ADD_FS = `
-      precision mediump float;
-      varying vec2 vUV;
-      uniform vec3 uColor; uniform float uIntensity, uMode;
-      void main() {
-        float a = 0.0;
-        if (uMode < 0.5) {
-          float d = length(vUV - 0.5) * 2.0;
-          a = pow(max(clamp(1.0 - d, 0.0, 1.0), 0.0001), 2.3);
-        } else if (uMode < 1.5) {
-          float x = abs(vUV.x - 0.5) * 2.0;
-          a = pow(max(clamp(1.0 - x, 0.0, 1.0), 0.0001), 1.7) * smoothstep(0.0, 0.14, vUV.y) * smoothstep(1.0, 0.12, vUV.y);
-        } else {
-          float d = length(vUV - 0.5) * 2.0;
-          a = smoothstep(0.58, 0.84, d) * smoothstep(1.0, 0.84, d);
-        }
-        gl_FragColor = vec4(uColor * uIntensity * a, a * uIntensity);
-      }
-    `;
-
-    // Post-processing HDR Bloom + ACES Color Grading
-    const FSQ_VS = `attribute vec2 aPos; varying vec2 vUV; void main() { vUV = aPos * 0.5 + 0.5; gl_Position = vec4(aPos, 0.0, 1.0); }`;
-    const BRIGHT_FS = `
-      precision mediump float; varying vec2 vUV; uniform sampler2D uTex;
-      void main() {
-        vec3 c = texture2D(uTex, vUV).rgb;
-        float lum = dot(c, vec3(0.299, 0.587, 0.114));
-        gl_FragColor = vec4(c * smoothstep(0.68, 1.15, lum), 1.0);
-      }
-    `;
-    const BLUR_FS = `
-      precision mediump float; varying vec2 vUV; uniform sampler2D uTex; uniform vec2 uDir;
-      void main() {
-        vec3 s = texture2D(uTex, vUV).rgb * 0.227027;
-        s += texture2D(uTex, vUV + uDir * 1.3846).rgb * 0.316216;
-        s += texture2D(uTex, vUV - uDir * 1.3846).rgb * 0.316216;
-        s += texture2D(uTex, vUV + uDir * 3.2308).rgb * 0.070270;
-        s += texture2D(uTex, vUV - uDir * 3.2308).rgb * 0.070270;
-        gl_FragColor = vec4(s, 1.0);
-      }
-    `;
-    const COMP_FS = `
-      precision mediump float; varying vec2 vUV;
-      uniform sampler2D uScene, uBloom;
-      uniform vec3 uGrade; uniform float uBloomStr, uHurt, uFlash;
-      void main() {
-        vec3 col = texture2D(uScene, vUV).rgb + texture2D(uBloom, vUV).rgb * uBloomStr;
-        // Crisp cartoon saturation + soft ACES-style curve
-        col = mix(col, col * uGrade, 0.25);
-        float lum = dot(col, vec3(0.299, 0.587, 0.114));
-        col = mix(vec3(lum), col, 1.16);
-        col = clamp((col * (2.2 * col + 0.06)) / (col * (2.0 * col + 0.55) + 0.16), 0.0, 1.0);
-        vec2 vd = (vUV - 0.5) * vec2(1.08, 1.0);
-        float vig = smoothstep(0.98, 0.38, length(vd));
-        col *= mix(0.76, 1.0, vig);
-        col += vec3(1.0, 0.90, 0.55) * uFlash * 0.38;
-        col = mix(col, vec3(1.0, 0.18, 0.38), (1.0 - vig) * uHurt * 0.65);
-        gl_FragColor = vec4(col, 1.0);
-      }
-    `;
-
-    const progSky = makeProg(SKY_VS, SKY_FS);
-    const progFloor = makeProg(FLOOR_VS, FLOOR_FS);
-    const progSpr = makeProg(SPR_VS, SPR_FS);
-    const progAdd = makeProg(ADD_VS, ADD_FS);
-    const progBright = makeProg(FSQ_VS, BRIGHT_FS);
-    const progBlur = makeProg(FSQ_VS, BLUR_FS);
-    const progComp = makeProg(FSQ_VS, COMP_FS);
-
-    // Buffers
-    const quadPosBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, quadPosBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5,0,0,  0.5,0,0,  0.5,1,0, -0.5,1,0]), gl.STATIC_DRAW);
-    const quadCrdBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, quadCrdBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5,-0.5,0,  0.5,-0.5,0,  0.5,0.5,0, -0.5,0.5,0]), gl.STATIC_DRAW);
-    const quadUVBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, quadUVBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0,0, 1,0, 1,1, 0,1]), gl.STATIC_DRAW);
-    const quadIdxBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, quadIdxBuf);
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array([0,1,2, 0,2,3]), gl.STATIC_DRAW);
-
-    const floorPosBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, floorPosBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-0.5,0,-0.5,  0.5,0,-0.5,  0.5,0,0.5, -0.5,0,0.5]), gl.STATIC_DRAW);
-
-    const fsqBuf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, fsqBuf);
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, 1,1, -1,-1, 1,1, -1,1]), gl.STATIC_DRAW);
-
-    function makeTex(canvasEl, repeat = false) {
-      const t = gl.createTexture();
-      gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, canvasEl);
-      const isPOT = (canvasEl.width & (canvasEl.width - 1)) === 0 && (canvasEl.height & (canvasEl.height - 1)) === 0;
-      const canRepeat = repeat && isPOT;
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, canRepeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, canRepeat ? gl.REPEAT : gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, isPOT ? gl.LINEAR_MIPMAP_LINEAR : gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      if (isPOT) gl.generateMipmap(gl.TEXTURE_2D);
-      return t;
-    }
-
-    // ==================== HAND-DRAWN CARTOON ART GENERATOR (MLP STYLE!) ====================
+    // ==================== GAME CONSTANTS ====================
     const PONIES = {
-      twilight: {
-        name: 'Искорка', body: '#d4a1ff', outline: '#6e3ba3',
-        mane: '#3b2478', stripe1: '#ff4fa3', stripe2: '#9a52ff',
-        eye: '#5e2b97', bolt: '#e97aff', boltRGB: [0.92, 0.45, 1.0],
-        mark: 'star', maxHp: 115, speed: 11.2, sprint: 17.5, fireRate: 0.18, dmg: 26, mode: 'plasma',
-      },
-      rainbow: {
-        name: 'Радуга', body: '#7ce0ff', outline: '#277da1',
-        mane: '#ff4d6d', stripe1: '#ffd93d', stripe2: '#4cc9f0',
-        eye: '#c9184a', bolt: '#48e5ff', boltRGB: [0.35, 0.94, 1.0],
-        mark: 'bolt', maxHp: 105, speed: 13.0, sprint: 19.6, fireRate: 0.27, dmg: 18, mode: 'spread',
-      },
-      sunny: {
-        name: 'Искросолнце', body: '#ffd97d', outline: '#c46a10',
-        mane: '#ff7b00', stripe1: '#fff3b0', stripe2: '#ff4d8d',
-        eye: '#38a3a5', bolt: '#ffc83d', boltRGB: [1.0, 0.82, 0.24],
-        mark: 'sun', maxHp: 135, speed: 10.6, sprint: 16.5, fireRate: 0.34, dmg: 46, mode: 'splash',
-      },
+      twilight: { name: 'Искорка', maxHp: 120, speed: 11.4, sprint: 17.8, fireRate: 0.17, dmg: 26, mode: 'plasma', boltHex: 0xef6eff, boltCss: '#ef6eff' },
+      rainbow:  { name: 'Радуга',  maxHp: 110, speed: 13.2, sprint: 19.8, fireRate: 0.26, dmg: 19, mode: 'spread', boltHex: 0x3ceeff, boltCss: '#3ceeff' },
+      sunny:    { name: 'Искросолнце', maxHp: 140, speed: 10.8, sprint: 16.8, fireRate: 0.33, dmg: 48, mode: 'splash', boltHex: 0xffd23f, boltCss: '#ffd23f' },
     };
-
-    function drawCutieMark(c, x, y, type, s = 1) {
-      c.save(); c.translate(x, y); c.scale(s, s);
-      if (type === 'star') {
-        c.fillStyle = '#ff4fa3';
-        c.beginPath();
-        for (let i = 0; i < 6; i++) {
-          const a = i * Math.PI / 3;
-          c.lineTo(Math.cos(a) * 14, Math.sin(a) * 14);
-          c.lineTo(Math.cos(a + Math.PI / 6) * 5, Math.sin(a + Math.PI / 6) * 5);
-        }
-        c.closePath(); c.fill();
-      } else if (type === 'bolt') {
-        c.fillStyle = '#fff'; c.beginPath(); c.arc(0, -6, 9, 0, 7); c.arc(-7, -4, 6, 0, 7); c.arc(7, -4, 6, 0, 7); c.fill();
-        c.fillStyle = '#ffd93d'; c.beginPath(); c.moveTo(-2, -1); c.lineTo(5, -1); c.lineTo(1, 6); c.lineTo(6, 6); c.lineTo(-4, 16); c.lineTo(-1, 7); c.lineTo(-5, 7); c.closePath(); c.fill();
-      } else {
-        c.fillStyle = '#ff7b00'; c.beginPath(); c.arc(0, 0, 10, 0, 7); c.fill();
-        c.fillStyle = '#ffe066'; c.beginPath(); c.arc(0, 0, 6, 0, 7); c.fill();
-      }
-      c.restore();
-    }
-
-    function makePonySprite(spec, mode = 'back', frame = 0) {
-      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
-      const c = cv.getContext('2d');
-      c.lineCap = 'round'; c.lineJoin = 'round';
-      const bob = frame === 1 ? -14 : 0;
-      const legKick = frame === 1 ? 26 : -14;
-
-      c.save(); c.translate(256, 260 + bob);
-
-      if (mode === 'back') {
-        // Cute cartoon BACK / slight-3/4 view (what player sees running ahead!)
-        // Left & right feathered wings spread slightly
-        const wingLift = frame === 1 ? -14 : 8;
-        [-1, 1].forEach((side) => {
-          c.save(); c.scale(side, 1);
-          c.fillStyle = spec.body; c.strokeStyle = spec.outline; c.lineWidth = 8;
-          c.beginPath();
-          c.moveTo(42, -12);
-          c.quadraticCurveTo(155, -110 + wingLift, 168, -22 + wingLift);
-          c.quadraticCurveTo(138, 12 + wingLift, 118, 22 + wingLift);
-          c.quadraticCurveTo(85, 34, 48, 24);
-          c.closePath(); c.fill(); c.stroke();
-          // Feather line
-          c.beginPath(); c.moveTo(64, -2); c.quadraticCurveTo(118, -32 + wingLift, 146, -12 + wingLift); c.stroke();
-          c.restore();
-        });
-
-        // Animated hind legs & hooves
-        const drawLeg = (lx, dy, rot) => {
-          c.save(); c.translate(lx, 56 + dy); c.rotate(rot);
-          c.fillStyle = spec.body; c.strokeStyle = spec.outline; c.lineWidth = 8;
-          c.beginPath();
-          c.moveTo(-22, -20); c.lineTo(22, -20);
-          c.quadraticCurveTo(28, 52, 26, 108); c.lineTo(-24, 108);
-          c.quadraticCurveTo(-28, 52, -22, -20);
-          c.closePath(); c.fill(); c.stroke();
-          // Glowing hoof accent
-          c.fillStyle = spec.bolt;
-          c.beginPath(); c.roundRect(-24, 86, 48, 22, 10); c.fill(); c.stroke();
-          c.restore();
-        };
-        drawLeg(-54, frame === 1 ? -18 : 10, frame === 1 ? -0.14 : 0.08);
-        drawLeg( 54, frame === 1 ? 10 : -18, frame === 1 ? 0.14 : -0.08);
-
-        // Plump cute body (back view)
-        c.fillStyle = spec.body; c.strokeStyle = spec.outline; c.lineWidth = 9;
-        c.beginPath(); c.ellipse(0, 26, 86, 66, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-
-        // Cutie Marks visible on flanks
-        drawCutieMark(c, -56, 22, spec.mark, 0.85);
-        drawCutieMark(c,  56, 22, spec.mark, 0.85);
-
-        // Head peeking above torso
-        c.fillStyle = spec.body; c.strokeStyle = spec.outline; c.lineWidth = 9;
-        c.beginPath(); c.arc(0, -82, 74, 0, Math.PI * 2); c.fill(); c.stroke();
-
-        // Cute pointed ears
-        [-1, 1].forEach((side) => {
-          c.save(); c.scale(side, 1);
-          c.fillStyle = spec.body; c.strokeStyle = spec.outline; c.lineWidth = 8;
-          c.beginPath(); c.moveTo(28, -138); c.quadraticCurveTo(64, -196, 80, -148); c.quadraticCurveTo(78, -118, 58, -118); c.closePath(); c.fill(); c.stroke();
-          c.fillStyle = '#ffc8e6';
-          c.beginPath(); c.moveTo(42, -138); c.quadraticCurveTo(60, -168, 68, -142); c.closePath(); c.fill();
-          c.restore();
-        });
-
-        // Glowing unicorn horn peeking out
-        c.fillStyle = '#fff5c2'; c.strokeStyle = '#d8a600'; c.lineWidth = 6;
-        c.beginPath(); c.moveTo(-14, -148); c.lineTo(0, -218); c.lineTo(14, -148); c.closePath(); c.fill(); c.stroke();
-        c.fillStyle = spec.bolt; c.globalAlpha = 0.5;
-        c.beginPath(); c.arc(0, -196, 24, 0, Math.PI * 2); c.fill(); c.globalAlpha = 1;
-
-        // Lush flowing mane cascading down back of head
-        c.fillStyle = spec.mane; c.strokeStyle = spec.outline; c.lineWidth = 8;
-        c.beginPath();
-        c.moveTo(-64, -126);
-        c.quadraticCurveTo(0, -172, 64, -126);
-        c.quadraticCurveTo(76, -64, 52, -26);
-        c.quadraticCurveTo(10, -4, -46, -24);
-        c.quadraticCurveTo(-76, -62, -64, -126);
-        c.closePath(); c.fill(); c.stroke();
-        // Bright cartoon mane stripe 1
-        c.strokeStyle = spec.stripe1; c.lineWidth = 18;
-        c.beginPath(); c.moveTo(-22, -142); c.quadraticCurveTo(-6, -86, -18, -28); c.stroke();
-        c.strokeStyle = spec.stripe2; c.lineWidth = 14;
-        c.beginPath(); c.moveTo(16, -140); c.quadraticCurveTo(28, -86, 12, -28); c.stroke();
-
-        // Big billowing cartoon tail waving in the wind!
-        const tw = frame === 1 ? 24 : -22;
-        c.fillStyle = spec.mane; c.strokeStyle = spec.outline; c.lineWidth = 8;
-        c.beginPath();
-        c.moveTo(0, 12);
-        c.quadraticCurveTo(64 + tw, 44, 52 + tw, 124);
-        c.quadraticCurveTo(12 + tw, 178, -26 + tw * 0.6, 152);
-        c.quadraticCurveTo(-58 + tw * 0.4, 96, -22, 34);
-        c.closePath(); c.fill(); c.stroke();
-        // Tail highlight stripes
-        c.strokeStyle = spec.stripe1; c.lineWidth = 16;
-        c.beginPath(); c.moveTo(8, 28); c.quadraticCurveTo(40 + tw, 72, 16 + tw * 0.8, 144); c.stroke();
-        c.strokeStyle = spec.stripe2; c.lineWidth = 11;
-        c.beginPath(); c.moveTo(-8, 42); c.quadraticCurveTo(10 + tw * 0.6, 86, -12 + tw * 0.6, 138); c.stroke();
-
-        // Sleek glowing cartoon Magic Blaster strapped to her right flank!
-        c.save(); c.translate(106, 20);
-        c.fillStyle = '#3b2466'; c.strokeStyle = '#1b0c36'; c.lineWidth = 7;
-        c.beginPath(); c.roundRect(-24, -28, 48, 56, 16); c.fill(); c.stroke();
-        c.fillStyle = spec.bolt;
-        c.beginPath(); c.arc(0, 0, 16, 0, Math.PI * 2); c.fill();
-        c.fillStyle = '#ffffff';
-        c.beginPath(); c.arc(-4, -4, 6, 0, Math.PI * 2); c.fill();
-        c.restore();
-
-      } else {
-        // FRONT / 3-QUARTER ADORABLE CARTOON PORTRAIT (used on Menu & Start Cards!)
-        // Tail behind
-        c.fillStyle = spec.mane; c.strokeStyle = spec.outline; c.lineWidth = 8;
-        c.beginPath(); c.moveTo(-48, 18); c.quadraticCurveTo(-150, -8, -142, 86); c.quadraticCurveTo(-102, 134, -54, 92); c.closePath(); c.fill(); c.stroke();
-        c.strokeStyle = spec.stripe1; c.lineWidth = 14;
-        c.beginPath(); c.moveTo(-64, 32); c.quadraticCurveTo(-124, 24, -120, 88); c.stroke();
-
-        // Wings
-        c.fillStyle = spec.body; c.strokeStyle = spec.outline; c.lineWidth = 8;
-        c.beginPath(); c.moveTo(-14, 16); c.quadraticCurveTo(-128, -72, -146, 0); c.quadraticCurveTo(-106, 36, -42, 42); c.closePath(); c.fill(); c.stroke();
-
-        // Body
-        c.fillStyle = spec.body; c.strokeStyle = spec.outline; c.lineWidth = 9;
-        c.beginPath(); c.ellipse(0, 62, 74, 58, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-        drawCutieMark(c, -26, 62, spec.mark, 0.72);
-
-        // Front cute legs
-        [[-34, legKick * 0.2], [34, -legKick * 0.2]].forEach(([lx, ly]) => {
-          c.fillStyle = spec.body; c.strokeStyle = spec.outline; c.lineWidth = 8;
-          c.beginPath(); c.roundRect(lx - 18, 92 + ly, 36, 80, 14); c.fill(); c.stroke();
-          c.fillStyle = spec.bolt;
-          c.beginPath(); c.roundRect(lx - 18, 152 + ly, 36, 20, 8); c.fill(); c.stroke();
-        });
-
-        // Head
-        c.fillStyle = spec.body; c.strokeStyle = spec.outline; c.lineWidth = 9;
-        c.beginPath(); c.arc(0, -48, 86, 0, Math.PI * 2); c.fill(); c.stroke();
-
-        // Ears
-        [-1, 1].forEach((side) => {
-          c.save(); c.scale(side, 1);
-          c.fillStyle = spec.body; c.strokeStyle = spec.outline; c.lineWidth = 8;
-          c.beginPath(); c.moveTo(32, -112); c.quadraticCurveTo(78, -182, 86, -114); c.quadraticCurveTo(80, -88, 60, -90); c.closePath(); c.fill(); c.stroke();
-          c.fillStyle = '#ffc8e6'; c.beginPath(); c.moveTo(46, -114); c.quadraticCurveTo(68, -150, 74, -114); c.closePath(); c.fill();
-          c.restore();
-        });
-
-        // Horn
-        c.fillStyle = '#fff5c2'; c.strokeStyle = '#d8a600'; c.lineWidth = 6;
-        c.beginPath(); c.moveTo(-14, -124); c.lineTo(0, -206); c.lineTo(14, -124); c.closePath(); c.fill(); c.stroke();
-
-        // Giant sparkly MLP Cartoon Eyes!
-        [-36, 36].forEach((ex) => {
-          c.fillStyle = '#fff'; c.strokeStyle = '#201038'; c.lineWidth = 5;
-          c.beginPath(); c.ellipse(ex, -42, 26, 34, 0, 0, Math.PI * 2); c.fill(); c.stroke();
-          c.fillStyle = spec.eye;
-          c.beginPath(); c.ellipse(ex, -38, 17, 25, 0, 0, Math.PI * 2); c.fill();
-          c.fillStyle = '#180c2c';
-          c.beginPath(); c.ellipse(ex, -38, 10, 16, 0, 0, Math.PI * 2); c.fill();
-          // Double anime sparkles
-          c.fillStyle = '#fff';
-          c.beginPath(); c.ellipse(ex + 6, -54, 7, 9, 0.2, 0, Math.PI * 2); c.fill();
-          c.beginPath(); c.arc(ex - 6, -24, 4.5, 0, Math.PI * 2); c.fill();
-          // Cute eyelashes
-          c.strokeStyle = '#201038'; c.lineWidth = 5;
-          const sgn = ex > 0 ? 1 : -1;
-          c.beginPath(); c.moveTo(ex + sgn * 18, -64); c.lineTo(ex + sgn * 30, -76); c.stroke();
-          c.beginPath(); c.moveTo(ex + sgn * 22, -52); c.lineTo(ex + sgn * 34, -58); c.stroke();
-        });
-
-        // Cute muzzle & blush
-        c.fillStyle = 'rgba(255, 110, 170, 0.45)';
-        c.beginPath(); c.ellipse(-56, -12, 16, 9, 0, 0, 7); c.ellipse(56, -12, 16, 9, 0, 0, 7); c.fill();
-        c.strokeStyle = spec.outline; c.lineWidth = 5;
-        c.beginPath(); c.arc(0, -6, 16, 0.2, Math.PI - 0.2); c.stroke();
-
-        // Bangs & flowing mane
-        c.fillStyle = spec.mane; c.strokeStyle = spec.outline; c.lineWidth = 8;
-        c.beginPath();
-        c.moveTo(-88, -56);
-        c.quadraticCurveTo(-70, -150, 0, -148);
-        c.quadraticCurveTo(78, -148, 86, -58);
-        c.quadraticCurveTo(42, -92, 0, -74);
-        c.quadraticCurveTo(-40, -98, -88, -56);
-        c.closePath(); c.fill(); c.stroke();
-        c.strokeStyle = spec.stripe1; c.lineWidth = 14;
-        c.beginPath(); c.moveTo(-36, -126); c.quadraticCurveTo(-6, -104, -22, -80); c.stroke();
-        c.strokeStyle = spec.stripe2; c.lineWidth = 10;
-        c.beginPath(); c.moveTo(14, -126); c.quadraticCurveTo(38, -104, 24, -84); c.stroke();
-      }
-      c.restore();
-      return cv;
-    }
-
-    // Draw previews onto start-screen cards
-    Object.keys(PONIES).forEach((k) => {
-      const target = document.getElementById(`prev-${k}`);
-      if (target) {
-        const x = target.getContext('2d');
-        x.drawImage(makePonySprite(PONIES[k], 'front', 0), 0, 0, 128, 128);
-      }
-    });
-
-    function makeMonsterSprite(type) {
-      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
-      const c = cv.getContext('2d'); c.lineCap = 'round'; c.lineJoin = 'round';
-      c.save(); c.translate(256, 286);
-
-      if (type === 'slime') {
-        // Cheeky cartoon Everfree Shadow Monster
-        c.fillStyle = '#5a1e8f'; c.strokeStyle = '#240840'; c.lineWidth = 12;
-        c.beginPath();
-        c.moveTo(-140, 140);
-        c.quadraticCurveTo(-165, -40, -90, -110);
-        c.lineTo(-105, -170); c.lineTo(-42, -132);
-        c.lineTo(0, -196); c.lineTo(42, -132);
-        c.lineTo(105, -170); c.lineTo(90, -110);
-        c.quadraticCurveTo(165, -40, 140, 140);
-        c.quadraticCurveTo(0, 178, -140, 140);
-        c.closePath(); c.fill(); c.stroke();
-        // Highlight sheen
-        c.fillStyle = 'rgba(205, 132, 255, 0.35)';
-        c.beginPath(); c.ellipse(-48, -42, 42, 28, -0.4, 0, 7); c.fill();
-        // Glowing yellow eyes
-        c.fillStyle = '#ffe066'; c.strokeStyle = '#240840'; c.lineWidth = 8;
-        c.beginPath(); c.ellipse(-52, -10, 30, 38, 0.15, 0, 7); c.fill(); c.stroke();
-        c.beginPath(); c.ellipse( 52, -10, 30, 38, -0.15, 0, 7); c.fill(); c.stroke();
-        c.fillStyle = '#240840'; c.beginPath(); c.ellipse(-48, -6, 10, 18, 0, 0, 7); c.ellipse(48, -6, 10, 18, 0, 0, 7); c.fill();
-        // Grin with fangs
-        c.fillStyle = '#240840'; c.beginPath(); c.arc(0, 58, 66, 0, Math.PI); c.closePath(); c.fill();
-        c.fillStyle = '#fff';
-        c.beginPath(); c.moveTo(-40, 58); c.lineTo(-26, 86); c.lineTo(-12, 58); c.moveTo(12, 58); c.lineTo(26, 86); c.lineTo(40, 58); c.fill();
-      } else if (type === 'changeling') {
-        // Cartoon Changeling villain (MLP inspired!)
-        // Translucent iridescent insect wings
-        [-1, 1].forEach((s) => {
-          c.save(); c.scale(s, 1);
-          c.fillStyle = 'rgba(92, 240, 232, 0.62)'; c.strokeStyle = '#0c4f59'; c.lineWidth = 8;
-          c.beginPath(); c.moveTo(28, -20); c.quadraticCurveTo(188, -165, 198, -24); c.quadraticCurveTo(148, 36, 46, 16); c.closePath(); c.fill(); c.stroke();
-          c.restore();
-        });
-        // Body
-        c.fillStyle = '#1d2d3a'; c.strokeStyle = '#0a1219'; c.lineWidth = 10;
-        c.beginPath(); c.ellipse(0, 62, 68, 76, 0, 0, 7); c.fill(); c.stroke();
-        // Head
-        c.beginPath(); c.arc(0, -56, 78, 0, 7); c.fill(); c.stroke();
-        // Jagged horn
-        c.fillStyle = '#13212c';
-        c.beginPath(); c.moveTo(-14, -124); c.lineTo(14, -222); c.lineTo(20, -124); c.closePath(); c.fill(); c.stroke();
-        // Glowing cyan eyes
-        c.fillStyle = '#56f4ff'; c.strokeStyle = '#082c36'; c.lineWidth = 6;
-        c.beginPath(); c.ellipse(-34, -52, 26, 30, 0.15, 0, 7); c.fill(); c.stroke();
-        c.beginPath(); c.ellipse( 34, -52, 26, 30, -0.15, 0, 7); c.fill(); c.stroke();
-        // Cyan fang smirk
-        c.fillStyle = '#56f4ff'; c.beginPath(); c.moveTo(-24, -4); c.lineTo(-14, 18); c.lineTo(-4, -4); c.moveTo(4, -4); c.lineTo(14, 18); c.lineTo(24, -4); c.fill();
-      } else if (type === 'wolf') {
-        // Cartoon Timberwolf (Everfree wooden wolf!)
-        c.fillStyle = '#7a4b2a'; c.strokeStyle = '#381e0c'; c.lineWidth = 11;
-        // Jagged mane & ears
-        c.beginPath();
-        c.moveTo(-124, 120); c.lineTo(-148, -28); c.lineTo(-104, -110);
-        c.lineTo(-128, -192); c.lineTo(-44, -128); c.lineTo(0, -172);
-        c.lineTo(44, -128); c.lineTo(128, -192); c.lineTo(104, -110);
-        c.lineTo(148, -28); c.lineTo(124, 120);
-        c.closePath(); c.fill(); c.stroke();
-        // Bark lines
-        c.strokeStyle = '#4e2b14'; c.lineWidth = 6;
-        c.beginPath(); c.moveTo(-60, 40); c.lineTo(-42, 110); c.moveTo(58, 30); c.lineTo(36, 106); c.stroke();
-        // Glowing emerald eyes
-        c.fillStyle = '#7dff6b'; c.strokeStyle = '#183d14'; c.lineWidth = 7;
-        c.beginPath(); c.moveTo(-84, -46); c.lineTo(-24, -22); c.lineTo(-76, -6); c.closePath(); c.fill(); c.stroke();
-        c.beginPath(); c.moveTo( 84, -46); c.lineTo( 24, -22); c.lineTo( 76, -6); c.closePath(); c.fill(); c.stroke();
-        // Glowing green snout grin
-        c.fillStyle = '#7dff6b'; c.strokeStyle = '#203814'; c.lineWidth = 7;
-        c.beginPath(); c.moveTo(-76, 56); c.lineTo(-32, 92); c.lineTo(0, 62); c.lineTo(32, 92); c.lineTo(76, 56); c.closePath(); c.fill(); c.stroke();
-      } else {
-        // Boss: Повелитель Теней (Nightmare Shadow Alicorn King!)
-        [-1, 1].forEach((s) => {
-          c.save(); c.scale(s, 1);
-          c.fillStyle = '#2a0f4c'; c.strokeStyle = '#ff4fa3'; c.lineWidth = 8;
-          c.beginPath(); c.moveTo(32, 0); c.quadraticCurveTo(212, -196, 224, -18); c.quadraticCurveTo(188, 72, 132, 98); c.quadraticCurveTo(86, 56, 38, 48); c.closePath(); c.fill(); c.stroke();
-          c.restore();
-        });
-        c.fillStyle = '#1a0a33'; c.strokeStyle = '#ff6ec7'; c.lineWidth = 10;
-        c.beginPath(); c.ellipse(0, 74, 96, 98, 0, 0, 7); c.fill(); c.stroke();
-        c.beginPath(); c.arc(0, -68, 92, 0, 7); c.fill(); c.stroke();
-        // Tall golden shadow crown
-        c.fillStyle = '#ffe066'; c.strokeStyle = '#a05a00'; c.lineWidth = 8;
-        c.beginPath(); c.moveTo(-64, -142); c.lineTo(-76, -238); c.lineTo(-22, -172); c.lineTo(0, -258); c.lineTo(22, -172); c.lineTo(76, -238); c.lineTo(64, -142); c.closePath(); c.fill(); c.stroke();
-        // Glowing magenta eyes
-        c.fillStyle = '#ff4fa3';
-        c.beginPath(); c.moveTo(-68, -72); c.lineTo(-14, -52); c.lineTo(-62, -34); c.closePath(); c.fill();
-        c.beginPath(); c.moveTo( 68, -72); c.lineTo( 14, -52); c.lineTo( 62, -34); c.closePath(); c.fill();
-        c.fillStyle = '#ffe066'; c.beginPath(); c.arc(-40, -54, 10, 0, 7); c.arc(40, -54, 10, 0, 7); c.fill();
-      }
-      c.restore();
-      return cv;
-    }
-
-    function makeTreeSprite(foliage1, foliage2, fruit = false) {
-      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
-      const c = cv.getContext('2d');
-      // Curved cartoon trunk
-      c.fillStyle = '#7c4d2b'; c.strokeStyle = '#3d220f'; c.lineWidth = 10;
-      c.beginPath(); c.moveTo(212, 502); c.quadraticCurveTo(228, 360, 224, 240); c.lineTo(290, 240); c.quadraticCurveTo(286, 360, 312, 502); c.closePath(); c.fill(); c.stroke();
-      // Multi-layered lush cartoon canopy
-      const puffs = [[256, 175, 130], [160, 218, 92], [352, 218, 92], [202, 118, 86], [312, 122, 86]];
-      c.fillStyle = foliage2; c.strokeStyle = '#1e4220'; c.lineWidth = 12;
-      puffs.forEach(([x,y,r]) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.stroke(); });
-      puffs.forEach(([x,y,r]) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); });
-      c.fillStyle = foliage1;
-      [[252, 152, 104], [190, 118, 66], [306, 126, 62]].forEach(([x,y,r]) => { c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); });
-      if (fruit) {
-        [[180,210],[255,155],[332,205],[225,248],[292,130],[162,155]].forEach(([ax,ay]) => {
-          c.fillStyle = '#ff3b4e'; c.strokeStyle = '#7a0c18'; c.lineWidth = 5;
-          c.beginPath(); c.arc(ax, ay, 18, 0, 7); c.fill(); c.stroke();
-          c.fillStyle = '#fff'; c.beginPath(); c.arc(ax - 5, ay - 6, 4.5, 0, 7); c.fill();
-        });
-      }
-      return cv;
-    }
-
-    function makeCottageSprite() {
-      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
-      const c = cv.getContext('2d');
-      // Ponyville cozy cream house
-      c.fillStyle = '#fff1d6'; c.strokeStyle = '#6c422c'; c.lineWidth = 10;
-      c.beginPath(); c.roundRect(88, 232, 336, 266, 22); c.fill(); c.stroke();
-      // Thatched pastel roof
-      c.fillStyle = '#ff8fab'; c.strokeStyle = '#8e2d56'; c.lineWidth = 10;
-      c.beginPath(); c.moveTo(42, 262); c.quadraticCurveTo(256, 36, 470, 262); c.closePath(); c.fill(); c.stroke();
-      // Roof highlight stripe
-      c.strokeStyle = '#ffc2d4'; c.lineWidth = 12;
-      c.beginPath(); c.moveTo(106, 224); c.quadraticCurveTo(256, 86, 406, 224); c.stroke();
-      // Arched wooden door
-      c.fillStyle = '#a6633c'; c.strokeStyle = '#4e2a16'; c.lineWidth = 8;
-      c.beginPath(); c.moveTo(212, 496); c.lineTo(212, 366); c.arc(256, 366, 44, Math.PI, 0); c.lineTo(300, 496); c.closePath(); c.fill(); c.stroke();
-      // Glowing warm round windows
-      [[148, 338], [364, 338], [256, 206]].forEach(([wx, wy]) => {
-        c.fillStyle = '#ffe985'; c.strokeStyle = '#6c422c'; c.lineWidth = 8;
-        c.beginPath(); c.arc(wx, wy, 34, 0, 7); c.fill(); c.stroke();
-        c.beginPath(); c.moveTo(wx - 34, wy); c.lineTo(wx + 34, wy); c.moveTo(wx, wy - 34); c.lineTo(wx, wy + 34); c.stroke();
-      });
-      return cv;
-    }
-
-    function makeBarnSprite() {
-      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
-      const c = cv.getContext('2d');
-      c.fillStyle = '#d63e4a'; c.strokeStyle = '#5e1218'; c.lineWidth = 10;
-      c.beginPath(); c.roundRect(72, 210, 368, 290, 14); c.fill(); c.stroke();
-      // Gambrel barn roof
-      c.fillStyle = '#a82934';
-      c.beginPath(); c.moveTo(40, 228); c.lineTo(136, 98); c.lineTo(256, 52); c.lineTo(376, 98); c.lineTo(472, 228); c.closePath(); c.fill(); c.stroke();
-      // White X barn doors
-      c.fillStyle = '#b52e3a'; c.strokeStyle = '#fff3e2'; c.lineWidth = 12;
-      c.strokeRect(184, 316, 144, 178);
-      c.beginPath(); c.moveTo(184, 316); c.lineTo(328, 494); c.moveTo(328, 316); c.lineTo(184, 494); c.stroke();
-      // Loft window
-      c.fillStyle = '#ffe57f'; c.strokeStyle = '#fff3e2'; c.lineWidth = 10;
-      c.fillRect(216, 152, 80, 68); c.strokeRect(216, 152, 80, 68);
-      return cv;
-    }
-
-    function makeCastleSprite() {
-      const cv = document.createElement('canvas'); cv.width = 512; cv.height = 512;
-      const c = cv.getContext('2d');
-      // Iconic Friendship Castle (Crystal Tree-Spire Palace!)
-      const drawSpire = (cx, botY, w, h, col, roof) => {
-        c.fillStyle = col; c.strokeStyle = '#3c1e78'; c.lineWidth = 8;
-        c.beginPath(); c.roundRect(cx - w/2, botY - h, w, h, 14); c.fill(); c.stroke();
-        c.fillStyle = roof;
-        c.beginPath(); c.moveTo(cx - w*0.72, botY - h + 8); c.lineTo(cx, botY - h - w*1.45); c.lineTo(cx + w*0.72, botY - h + 8); c.closePath(); c.fill(); c.stroke();
-      };
-      drawSpire(112, 502, 74, 240, '#8fe3ff', '#b388ff');
-      drawSpire(400, 502, 74, 240, '#8fe3ff', '#b388ff');
-      drawSpire(180, 502, 86, 300, '#c899ff', '#ff79c6');
-      drawSpire(332, 502, 86, 300, '#c899ff', '#ff79c6');
-      drawSpire(256, 502, 130, 340, '#9bf0ff', '#ffd95a');
-      // Glowing golden star crest on central spire
-      c.fillStyle = '#ffe066'; c.beginPath(); c.arc(256, 86, 26, 0, 7); c.fill();
-      c.fillStyle = '#fff'; c.beginPath(); c.arc(256, 86, 12, 0, 7); c.fill();
-      // Glowing stained glass rose window
-      c.fillStyle = '#ff99dd'; c.strokeStyle = '#ffe066'; c.lineWidth = 10;
-      c.beginPath(); c.arc(256, 260, 44, 0, 7); c.fill(); c.stroke();
-      c.fillStyle = '#72f2ff'; c.beginPath(); c.arc(256, 260, 22, 0, 7); c.fill();
-      // Grand arched glowing gate
-      c.fillStyle = '#67f0ff'; c.strokeStyle = '#3c1e78'; c.lineWidth = 10;
-      c.beginPath(); c.moveTo(204, 500); c.lineTo(204, 392); c.arc(256, 392, 52, Math.PI, 0); c.lineTo(308, 500); c.closePath(); c.fill(); c.stroke();
-      return cv;
-    }
-
-    function makeBadgeSprite(colHex, icon) {
-      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
-      const c = cv.getContext('2d');
-      c.translate(128, 128);
-      // Soft halo
-      const gr = c.createRadialGradient(0, 0, 20, 0, 0, 122);
-      gr.addColorStop(0, '#fff7cc'); gr.addColorStop(0.5, colHex); gr.addColorStop(1, 'rgba(255,255,255,0)');
-      c.fillStyle = gr; c.beginPath(); c.arc(0, 0, 122, 0, 7); c.fill();
-      // Faceted golden gem badge
-      c.fillStyle = colHex; c.strokeStyle = '#fff5b8'; c.lineWidth = 10;
-      c.beginPath(); c.moveTo(0, -88); c.lineTo(74, 0); c.lineTo(0, 88); c.lineTo(-74, 0); c.closePath(); c.fill(); c.stroke();
-      c.font = 'bold 82px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(icon, 0, 6);
-      return cv;
-    }
-
-    function makeFloorTex(base, stripe, speck1, speck2) {
-      const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
-      const c = cv.getContext('2d');
-      c.fillStyle = base; c.fillRect(0, 0, 256, 256);
-      // Painterly grass / tile texture
-      for (let i = 0; i < 420; i++) {
-        const x = (i * 73) % 256, y = (i * 139) % 256;
-        c.fillStyle = i % 3 === 0 ? speck1 : i % 3 === 1 ? speck2 : stripe;
-        c.beginPath(); c.ellipse(x, y, 5 + (i % 4), 2.5, 0.2, 0, 7); c.fill();
-      }
-      c.strokeStyle = 'rgba(255,255,255,0.08)'; c.lineWidth = 3;
-      c.strokeRect(2, 2, 252, 252);
-      return makeTex(cv, true);
-    }
-
-    // Build all textures once
-    const SPR = {
-      pony: {},
-      slime: makeTex(makeMonsterSprite('slime')),
-      changeling: makeTex(makeMonsterSprite('changeling')),
-      wolf: makeTex(makeMonsterSprite('wolf')),
-      boss: makeTex(makeMonsterSprite('boss')),
-      treeMeadow: makeTex(makeTreeSprite('#6ce86a', '#309c3f', false)),
-      treeApple: makeTex(makeTreeSprite('#ffd166', '#56a83a', true)),
-      treeCrystal: makeTex(makeTreeSprite('#a6eaff', '#5d5fe8', false)),
-      cottage: makeTex(makeCottageSprite()),
-      barn: makeTex(makeBarnSprite()),
-      castle: makeTex(makeCastleSprite()),
-      badges: [
-        makeTex(makeBadgeSprite('#ffd95a', '⭐')),
-        makeTex(makeBadgeSprite('#ff79c6', '💖')),
-        makeTex(makeBadgeSprite('#67f0ff', '💎')),
-        makeTex(makeBadgeSprite('#a5ff70', '🍀')),
-        makeTex(makeBadgeSprite('#c78cff', '🦋')),
-        makeTex(makeBadgeSprite('#ff9e4a', '☀️')),
-      ],
-      shadow: makeTex((() => {
-        const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
-        const c = cv.getContext('2d');
-        const g = c.createRadialGradient(64, 64, 8, 64, 64, 60);
-        g.addColorStop(0, 'rgba(20,10,36,0.58)'); g.addColorStop(1, 'rgba(20,10,36,0)');
-        c.fillStyle = g; c.fillRect(0, 0, 128, 128); return cv;
-      })()),
-      floors: {
-        meadow: makeFloorTex('#57b85a', '#48a44c', '#82e873', '#ffe066'),
-        field:  makeFloorTex('#c79f3e', '#b0872c', '#f5cb5c', '#74b846'),
-        castle: makeFloorTex('#3f4f8e', '#2d3a70', '#7084d4', '#ff99dd'),
-      },
-    };
-    Object.keys(PONIES).forEach((k) => {
-      SPR.pony[k] = {
-        back0: makeTex(makePonySprite(PONIES[k], 'back', 0)),
-        back1: makeTex(makePonySprite(PONIES[k], 'back', 1)),
-        front0: makeTex(makePonySprite(PONIES[k], 'front', 0)),
-        front1: makeTex(makePonySprite(PONIES[k], 'front', 1)),
-      };
-    });
-
-    // Upgrade sprites to crisp generated cartoon illustrations from assets.js (v5 — NPOT-safe WebGL1!)
-    function uploadImgTex(src, onReady) {
-      if (!src) return;
-      const img = new Image();
-      img.onload = () => {
-        // Resample onto a 512x512 power-of-two canvas for sharp mipmaps on ALL GPUs & WebGL1!
-        const c = document.createElement('canvas');
-        c.width = 512;
-        c.height = 512;
-        const cx = c.getContext('2d');
-        cx.clearRect(0, 0, 512, 512);
-        cx.drawImage(img, 0, 0, 512, 512);
-        const t = makeTex(c, false);
-        onReady(t, img);
-      };
-      img.src = src;
-    }
-
-    if (window.GAME_SPRITES) {
-      const gs = window.GAME_SPRITES;
-      ['twilight', 'rainbow', 'sunny'].forEach((k) => {
-        uploadImgTex(gs[`pony_${k}_front`], (t, img) => {
-          SPR.pony[k].front0 = SPR.pony[k].front1 = t;
-          const prev = document.getElementById(`prev-${k}`);
-          if (prev) {
-            const pc = prev.getContext('2d');
-            pc.clearRect(0, 0, prev.width, prev.height);
-            pc.drawImage(img, 0, 0, prev.width, prev.height);
-          }
-        });
-        uploadImgTex(gs[`pony_${k}_back`], (t) => {
-          SPR.pony[k].back0 = SPR.pony[k].back1 = t;
-        });
-      });
-      uploadImgTex(gs.enemy_changeling, (t) => { SPR.changeling = t; });
-      uploadImgTex(gs.enemy_wolf, (t) => { SPR.wolf = t; });
-      uploadImgTex(gs.enemy_boss, (t) => { SPR.boss = t; });
-      uploadImgTex(gs.prop_cottage, (t) => { SPR.cottage = t; });
-      uploadImgTex(gs.prop_barn, (t) => { SPR.barn = t; });
-      uploadImgTex(gs.prop_castle, (t) => { SPR.castle = t; });
-      uploadImgTex(gs.prop_tree_meadow, (t) => { SPR.treeMeadow = t; });
-      uploadImgTex(gs.prop_tree_apple, (t) => { SPR.treeApple = t; });
-      uploadImgTex(gs.prop_tree_crystal, (t) => { SPR.treeCrystal = t; });
-    }
-
-    // ==================== FRAMEBUFFERS (HDR BLOOM) ====================
-    let fbW = 0, fbH = 0, sceneFBO, bloomA, bloomB;
-    function createFBO(w, h, withDepth) {
-      const fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
-      const tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
-      if (withDepth) {
-        const rb = gl.createRenderbuffer(); gl.bindRenderbuffer(gl.RENDERBUFFER, rb);
-        gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, w, h);
-        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, rb);
-      }
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      return { fbo, tex, w, h };
-    }
-    function resize() {
-      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
-      const w = Math.max(320, Math.floor(window.innerWidth * dpr));
-      const h = Math.max(240, Math.floor(window.innerHeight * dpr));
-      if (w === fbW && h === fbH) return;
-      fbW = glCanvas.width = w; fbH = glCanvas.height = h;
-      sceneFBO = createFBO(w, h, true);
-      bloomA = createFBO(Math.max(160, Math.floor(w/2)), Math.max(120, Math.floor(h/2)), false);
-      bloomB = createFBO(bloomA.w, bloomA.h, false);
-    }
-    window.addEventListener('resize', resize); resize();
-
-    // ==================== DIFFICULTY & STAGES ====================
     const DIFFS = {
-      easy:   { label: '🌸 Лёгкая',  hpMul: 0.78, dmgMul: 0.65, spdMul: 0.85, scoreMul: 1.0, fireMul: 1.3 },
-      normal: { label: '⚡ Обычная', hpMul: 1.12, dmgMul: 1.00, spdMul: 1.08, scoreMul: 1.5, fireMul: 0.95 },
-      hard:   { label: '🔥 Сложная', hpMul: 1.55, dmgMul: 1.40, spdMul: 1.28, scoreMul: 2.2, fireMul: 0.72 },
+      easy:   { label: '🌸 Лёгкая',  hpMul: 0.78, dmgMul: 0.62, spdMul: 0.85, scoreMul: 1.0, fireMul: 1.32 },
+      normal: { label: '⚡ Обычная', hpMul: 1.08, dmgMul: 1.00, spdMul: 1.06, scoreMul: 1.5, fireMul: 0.96 },
+      hard:   { label: '🔥 Сложная', hpMul: 1.48, dmgMul: 1.38, spdMul: 1.24, scoreMul: 2.2, fireMul: 0.74 },
     };
 
+    // Bigger, finite waves! 18 / 24 / 28 monsters across the 3 iconic locations!
     const STAGES = [
       {
         name: 'Этап 1: Луга Понивилля',
-        halfSize: 23,
-        floor: SPR.floors.meadow,
-        mirror: 0.55,
-        skyTop: [0.18, 0.58, 0.96], skyMid: [0.46, 0.82, 1.0], skyHoriz: [0.96, 0.94, 0.82],
-        sunCol: [1.0, 0.96, 0.72], cloudCol: [1.0, 1.0, 1.0], hillCol: [0.34, 0.74, 0.42],
-        fogCol: [0.72, 0.90, 0.86], fogDen: 0.011, grade: [1.04, 1.06, 0.98], bloom: 0.58, night: 0,
-        particleCol: [1.0, 0.86, 0.92],
-        treeKey: 'treeMeadow',
+        halfSize: 25,
+        ground: 'meadow', pathCol: 0xebd8ae, skyTop: 0x1e88e5, skyBot: 0xbcebff,
+        fogCol: 0xa4e2ff, fogNear: 58, fogFar: 155,
+        hemiTop: 0xdff4ff, hemiBot: 0x3b8a3a, sunCol: 0xfff0c2, sunInt: 1.12,
+        treeKey: 'prop_tree_meadow', petalCol: 0xffb8dc, night: false,
         landmarks: [
-          { texKey: 'cottage', x: -17, z: -26, s: 12.5 },
-          { texKey: 'cottage', x:  17, z: -25, s: 12.5 },
-          { texKey: 'castle',  x:   0, z: -34, s: 18 },
+          { key: 'prop_castle', x: 0, z: -38, s: 1.95 },
+          { key: 'prop_cottage', x: -20, z: -31, s: 1.55 },
+          { key: 'prop_cottage', x:  20, z: -31, s: 1.55 },
         ],
+        // Clear center avenue straight to the Castle of Friendship!
         obstacles: [
-          { x: -10, z:  2, r: 1.8, texKey: 'treeMeadow', s: 6.8 },
-          { x:  10, z:  2, r: 1.8, texKey: 'treeMeadow', s: 6.8 },
-          { x:   0, z: -9, r: 2.4, texKey: 'cottage',    s: 7.4 },
-          { x: -13, z: -12, r: 1.8, texKey: 'treeMeadow', s: 7.2 },
-          { x:  13, z: -12, r: 1.8, texKey: 'treeMeadow', s: 7.2 },
+          { key: 'prop_cottage', x: -13, z: -10, s: 1.25, r: 2.9, hp: 160, debris: [0xf7d8b0, 0xff7aa0, 0x8d5532] },
+          { key: 'prop_cottage', x:  13, z: -10, s: 1.25, r: 2.9, hp: 160, debris: [0xf7d8b0, 0xff7aa0, 0x8d5532] },
+          { key: 'prop_tree_meadow', x: -14, z: 5, s: 1.25, r: 1.8, hp: 90, debris: [0x52c444, 0x80e052, 0x7c4b2a] },
+          { key: 'prop_tree_meadow', x:  14, z: 5, s: 1.25, r: 1.8, hp: 90, debris: [0x52c444, 0x80e052, 0x7c4b2a] },
+          { key: 'prop_tree_meadow', x: -18, z: -20, s: 1.3, r: 1.8, hp: 90, debris: [0x52c444, 0x80e052, 0x7c4b2a] },
+          { key: 'prop_tree_meadow', x:  18, z: -20, s: 1.3, r: 1.8, hp: 90, debris: [0x52c444, 0x80e052, 0x7c4b2a] },
+          { key: 'prop_fence', x: -7, z: 2, s: 1.2, r: 1.7, hp: 50, debris: [0xfff6e8, 0xe8d9c0] },
+          { key: 'prop_fence', x:  7, z: 2, s: 1.2, r: 1.7, hp: 50, debris: [0xfff6e8, 0xe8d9c0] },
         ],
-        monsters: [
-          { type: 'slime', x: -6, z: -2 }, { type: 'slime', x:  6, z: -2 },
-          { type: 'slime', x: -15, z: -5 }, { type: 'slime', x: 15, z: -5 },
-          { type: 'changeling', x: -8, z: -15 }, { type: 'changeling', x: 8, z: -15 },
-          { type: 'wolf', x: -4, z: -18 }, { type: 'wolf', x: 4, z: -18 },
+        waves: [
+          [
+            { type: 'slime', x: -8, z: -2 }, { type: 'slime', x: 8, z: -2 },
+            { type: 'slime', x: -4, z: -8 }, { type: 'slime', x: 4, z: -8 },
+            { type: 'slime', x: -16, z: -4 }, { type: 'slime', x: 16, z: -4 },
+            { type: 'changeling', x: -9, z: -17 }, { type: 'changeling', x: 9, z: -17 },
+            { type: 'wolf', x: 0, z: -19 },
+          ],
+          [
+            { type: 'slime', x: -12, z: -2 }, { type: 'slime', x: 12, z: -2 },
+            { type: 'slime', x: 0, z: -12 },
+            { type: 'changeling', x: -15, z: -14 }, { type: 'changeling', x: 15, z: -14 },
+            { type: 'changeling', x: 0, z: -20 },
+            { type: 'wolf', x: -7, z: -18 }, { type: 'wolf', x: 7, z: -18 }, { type: 'wolf', x: -19, z: -11 },
+          ],
         ],
         badges: [
-          { x: -15, z:  12, col: [1,0.85,0.3] },
-          { x:  15, z:  12, col: [1,0.45,0.8] },
-          { x: -15, z: -16, col: [0.35,0.95,1] },
-          { x:  15, z: -16, col: [0.55,1,0.45] },
+          { x: -17, z:  13, col: 0xffd94a },
+          { x:  17, z:  13, col: 0xff6ec7 },
+          { x: -16, z: -16, col: 0x4ef0ff },
+          { x:  16, z: -16, col: 0x7eff5c },
         ],
       },
       {
         name: 'Этап 2: Яблочные поля',
-        halfSize: 24,
-        floor: SPR.floors.field,
-        mirror: 0.62,
-        skyTop: [0.42, 0.24, 0.62], skyMid: [0.96, 0.52, 0.42], skyHoriz: [1.0, 0.84, 0.48],
-        sunCol: [1.0, 0.88, 0.48], cloudCol: [1.0, 0.88, 0.78], hillCol: [0.66, 0.50, 0.22],
-        fogCol: [0.92, 0.68, 0.46], fogDen: 0.012, grade: [1.10, 1.01, 0.90], bloom: 0.68, night: 0.15,
-        particleCol: [1.0, 0.82, 0.36],
-        treeKey: 'treeApple',
+        halfSize: 26,
+        ground: 'field', pathCol: 0xd4b06a, skyTop: 0x4e2e80, skyBot: 0xffb35c,
+        fogCol: 0xeda668, fogNear: 56, fogFar: 150,
+        hemiTop: 0xffe0b0, hemiBot: 0x7d5a20, sunCol: 0xffcf70, sunInt: 1.18,
+        treeKey: 'prop_tree_apple', petalCol: 0xffb84d, night: false,
         landmarks: [
-          { texKey: 'barn',      x:   0, z: -31, s: 16 },
-          { texKey: 'treeApple', x: -18, z: -26, s: 12.5 },
-          { texKey: 'treeApple', x:  18, z: -26, s: 12.5 },
+          { key: 'prop_barn', x: 0, z: -36, s: 1.85 },
+          { key: 'prop_tree_apple', x: -20, z: -31, s: 1.6 },
+          { key: 'prop_tree_apple', x:  20, z: -31, s: 1.6 },
         ],
         obstacles: [
-          { x: -11, z:  5, r: 1.8, texKey: 'treeApple', s: 7.0 },
-          { x:  11, z:  5, r: 1.8, texKey: 'treeApple', s: 7.0 },
-          { x: -11, z: -9, r: 1.8, texKey: 'treeApple', s: 7.4 },
-          { x:  11, z: -9, r: 1.8, texKey: 'treeApple', s: 7.4 },
-          { x:   0, z: -2, r: 2.2, texKey: 'barn',      s: 7.6 },
+          { key: 'prop_barn', x: -14, z: -10, s: 1.15, r: 3.0, hp: 185, debris: [0xd6323a, 0x8f1c22, 0xfff5e6] },
+          { key: 'prop_barn', x:  14, z: -10, s: 1.15, r: 3.0, hp: 185, debris: [0xd6323a, 0x8f1c22, 0xfff5e6] },
+          { key: 'prop_tree_apple', x: -13, z: 6, s: 1.25, r: 1.8, hp: 90, debris: [0x58b836, 0xff2838, 0x7c4b2a] },
+          { key: 'prop_tree_apple', x:  13, z: 6, s: 1.25, r: 1.8, hp: 90, debris: [0x58b836, 0xff2838, 0x7c4b2a] },
+          { key: 'prop_tree_apple', x: -6, z: -20, s: 1.2, r: 1.7, hp: 90, debris: [0x58b836, 0xff2838, 0x7c4b2a] },
+          { key: 'prop_tree_apple', x:  6, z: -20, s: 1.2, r: 1.7, hp: 90, debris: [0x58b836, 0xff2838, 0x7c4b2a] },
+          { key: 'prop_fence', x: -7.5, z: 2, s: 1.2, r: 1.7, hp: 50, debris: [0xfff6e8, 0xe8d9c0] },
+          { key: 'prop_fence', x:  7.5, z: 2, s: 1.2, r: 1.7, hp: 50, debris: [0xfff6e8, 0xe8d9c0] },
         ],
-        monsters: [
-          { type: 'slime', x: -6, z:  2 }, { type: 'slime', x:  6, z:  2 },
-          { type: 'slime', x: -16, z: -3 }, { type: 'slime', x: 16, z: -3 },
-          { type: 'changeling', x: -8, z: -14 }, { type: 'changeling', x: 8, z: -14 },
-          { type: 'changeling', x: -15, z: -16 }, { type: 'changeling', x: 15, z: -16 },
-          { type: 'wolf', x: -5, z: -18 }, { type: 'wolf', x: 5, z: -18 }, { type: 'wolf', x: 0, z: -11 },
+        waves: [
+          [
+            { type: 'slime', x: -9, z: -1 }, { type: 'slime', x: 9, z: -1 },
+            { type: 'slime', x: -4, z: -7 }, { type: 'slime', x: 4, z: -7 },
+            { type: 'slime', x: -18, z: -4 }, { type: 'slime', x: 18, z: -4 },
+            { type: 'changeling', x: -10, z: -15 }, { type: 'changeling', x: 10, z: -15 },
+            { type: 'changeling', x: 0, z: -18 },
+            { type: 'wolf', x: -5, z: -16 }, { type: 'wolf', x: 5, z: -16 }, { type: 'wolf', x: 0, z: -12 },
+          ],
+          [
+            { type: 'slime', x: -15, z: -1 }, { type: 'slime', x: 15, z: -1 },
+            { type: 'slime', x: -6, z: -4 }, { type: 'slime', x: 6, z: -4 },
+            { type: 'changeling', x: -14, z: -18 }, { type: 'changeling', x: 14, z: -18 },
+            { type: 'changeling', x: -7, z: -21 }, { type: 'changeling', x: 7, z: -21 },
+            { type: 'wolf', x: -11, z: -12 }, { type: 'wolf', x: 11, z: -12 },
+            { type: 'wolf', x: -3, z: -20 }, { type: 'wolf', x: 3, z: -20 },
+          ],
         ],
         badges: [
-          { x: -17, z:  14, col: [1,0.85,0.3] },
-          { x:  17, z:  14, col: [1,0.45,0.8] },
-          { x:   0, z: -11, col: [0.35,0.95,1] },
-          { x: -17, z: -17, col: [0.55,1,0.45] },
-          { x:  17, z: -17, col: [0.78,0.52,1] },
+          { x: -19, z: 15, col: 0xffd94a },
+          { x:  19, z: 15, col: 0xff6ec7 },
+          { x:   0, z: -12, col: 0x4ef0ff },
+          { x: -18, z: -18, col: 0x7eff5c },
+          { x:  18, z: -18, col: 0xc07dff },
         ],
       },
       {
         name: 'Этап 3: Замок Дружбы',
-        halfSize: 25,
-        floor: SPR.floors.castle,
-        mirror: 0.90,
-        skyTop: [0.08, 0.06, 0.28], skyMid: [0.28, 0.16, 0.56], skyHoriz: [0.86, 0.42, 0.72],
-        sunCol: [1.0, 0.92, 0.72], cloudCol: [0.86, 0.72, 1.0], hillCol: [0.22, 0.16, 0.48],
-        fogCol: [0.30, 0.18, 0.48], fogDen: 0.012, grade: [1.08, 0.98, 1.12], bloom: 0.85, night: 0.95,
-        particleCol: [0.72, 0.92, 1.0],
-        treeKey: 'treeCrystal',
+        halfSize: 27,
+        ground: 'castle', pathCol: 0x8fa8ff, skyTop: 0x161142, skyBot: 0x9c4c96,
+        fogCol: 0x4a2a75, fogNear: 46, fogFar: 132,
+        hemiTop: 0x9eb8ff, hemiBot: 0x4d3480, sunCol: 0xffc8f0, sunInt: 1.25,
+        treeKey: 'prop_tree_crystal', petalCol: 0x9cf2ff, night: true,
         landmarks: [
-          { texKey: 'castle',      x:   0, z: -32, s: 26 },
-          { texKey: 'treeCrystal', x: -19, z: -26, s: 13.5 },
-          { texKey: 'treeCrystal', x:  19, z: -26, s: 13.5 },
+          { key: 'prop_castle', x: 0, z: -38, s: 2.3 },
+          { key: 'prop_tree_crystal', x: -20, z: -32, s: 1.7 },
+          { key: 'prop_tree_crystal', x:  20, z: -32, s: 1.7 },
         ],
         obstacles: [
-          { x: -11, z:  6, r: 1.8, texKey: 'treeCrystal', s: 7.4 },
-          { x:  11, z:  6, r: 1.8, texKey: 'treeCrystal', s: 7.4 },
-          { x: -12, z: -8, r: 1.8, texKey: 'treeCrystal', s: 7.8 },
-          { x:  12, z: -8, r: 1.8, texKey: 'treeCrystal', s: 7.8 },
+          { key: 'prop_cottage', x: -15, z: -12, s: 1.2, r: 2.9, hp: 165, debris: [0x99ccff, 0xff80d0, 0x8a64e8] },
+          { key: 'prop_cottage', x:  15, z: -12, s: 1.2, r: 2.9, hp: 165, debris: [0x99ccff, 0xff80d0, 0x8a64e8] },
+          { key: 'prop_tree_crystal', x: -13, z: 6, s: 1.25, r: 1.8, hp: 100, debris: [0x6beeff, 0xc278ff] },
+          { key: 'prop_tree_crystal', x:  13, z: 6, s: 1.25, r: 1.8, hp: 100, debris: [0x6beeff, 0xc278ff] },
+          { key: 'prop_tree_crystal', x: -19, z: -1, s: 1.2, r: 1.7, hp: 100, debris: [0x6beeff, 0xc278ff] },
+          { key: 'prop_tree_crystal', x:  19, z: -1, s: 1.2, r: 1.7, hp: 100, debris: [0x6beeff, 0xc278ff] },
+          { key: 'prop_fence', x: -8, z: 2, s: 1.2, r: 1.7, hp: 55, debris: [0xdde8ff, 0xb8a2ff] },
+          { key: 'prop_fence', x:  8, z: 2, s: 1.2, r: 1.7, hp: 55, debris: [0xdde8ff, 0xb8a2ff] },
         ],
-        monsters: [
-          { type: 'slime', x: -8, z: 0 }, { type: 'slime', x: 8, z: 0 }, { type: 'slime', x: 0, z: -5 },
-          { type: 'changeling', x: -14, z: -10 }, { type: 'changeling', x: 14, z: -10 }, { type: 'changeling', x: 0, z: -14 },
-          { type: 'wolf', x: -7, z: -16 }, { type: 'wolf', x: 7, z: -16 }, { type: 'wolf', x: 0, z: -20 },
-          { type: 'boss', x: 0, z: -17 },
+        waves: [
+          [
+            { type: 'slime', x: -10, z: -1 }, { type: 'slime', x: 10, z: -1 },
+            { type: 'slime', x: -4, z: -8 }, { type: 'slime', x: 4, z: -8 },
+            { type: 'changeling', x: -14, z: -15 }, { type: 'changeling', x: 14, z: -15 },
+            { type: 'changeling', x: -7, z: -17 }, { type: 'changeling', x: 7, z: -17 },
+            { type: 'wolf', x: -11, z: -20 }, { type: 'wolf', x: 11, z: -20 },
+            { type: 'wolf', x: 0, z: -16 }, { type: 'slime', x: 0, z: -3 },
+          ],
+          [
+            { type: 'slime', x: -14, z: -2 }, { type: 'slime', x: 14, z: -2 },
+            { type: 'slime', x: -7, z: -5 }, { type: 'slime', x: 7, z: -5 },
+            { type: 'changeling', x: -16, z: -13 }, { type: 'changeling', x: 16, z: -13 },
+            { type: 'changeling', x: -8, z: -18 }, { type: 'changeling', x: 8, z: -18 },
+            { type: 'changeling', x: 0, z: -21 },
+            { type: 'wolf', x: -12, z: -16 }, { type: 'wolf', x: 12, z: -16 },
+            { type: 'wolf', x: -5, z: -21 }, { type: 'wolf', x: 5, z: -21 },
+            { type: 'wolf', x: 0, z: -12 },
+            { type: 'slime', x: -19, z: -8 },
+            { type: 'boss', x: 0, z: -18 },
+          ],
         ],
         badges: [
-          { x: -18, z:  15, col: [1,0.85,0.3] },
-          { x:  18, z:  15, col: [1,0.45,0.8] },
-          { x: -18, z:   0, col: [0.35,0.95,1] },
-          { x:  18, z:   0, col: [0.55,1,0.45] },
-          { x: -15, z: -18, col: [0.78,0.52,1] },
-          { x:  15, z: -18, col: [1,0.62,0.28] },
+          { x: -19, z:  16, col: 0xffd94a },
+          { x:  19, z:  16, col: 0xff6ec7 },
+          { x: -19, z:   0, col: 0x4ef0ff },
+          { x:  19, z:   0, col: 0x7eff5c },
+          { x: -16, z: -19, col: 0xc07dff },
+          { x:  16, z: -19, col: 0xff9f45 },
         ],
       },
     ];
+
+    // ==================== GLB LOADER (OFFLINE BASE64!) ====================
+    const loader = new THREE.GLTFLoader();
+    const MODEL_TEMPLATES = {};
+
+    function b64ToArrayBuffer(b64) {
+      const bin = atob(b64);
+      const len = bin.length;
+      const bytes = new Uint8Array(len);
+      for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      return bytes.buffer;
+    }
+
+    function enableShadows(obj) {
+      obj.traverse((ch) => {
+        if (ch.isMesh) {
+          ch.castShadow = true;
+          ch.receiveShadow = true;
+          if (ch.material && ch.material.name && ch.material.name.startsWith('ch_wing')) {
+            ch.material.color.setHex(0x16c8d8);
+            ch.material.emissive.setHex(0x0a6c7a);
+            ch.material.emissiveIntensity = 0.55;
+            ch.material.transparent = true;
+            ch.material.opacity = 0.88;
+            ch.material.depthWrite = true;
+            ch.material.side = THREE.DoubleSide;
+          } else if (ch.material && ch.material.transparent && ch.material.opacity < 0.99) {
+            ch.material.side = THREE.DoubleSide;
+          }
+        }
+      });
+    }
+
+    function cloneModel(key, cloneMats = false) {
+      const tpl = MODEL_TEMPLATES[key];
+      if (!tpl) return new THREE.Group();
+      const c = tpl.clone(true);
+      if (cloneMats) {
+        c.traverse((ch) => {
+          if (ch.isMesh && ch.material) {
+            ch.material = Array.isArray(ch.material)
+              ? ch.material.map((m) => m.clone())
+              : ch.material.clone();
+          }
+        });
+      }
+      return c;
+    }
+
+    function grabRig(root) {
+      const g = (n) => root.getObjectByName(n) || null;
+      return {
+        body: g('Body'), head: g('Head'), jaw: g('Jaw'), tail: g('Tail'),
+        wingL: g('WingL'), wingR: g('WingR'),
+        legFL: g('LegFL'), legFR: g('LegFR'), legBL: g('LegBL'), legBR: g('LegBR'),
+        blaster: g('Blaster'), muzzle: g('Muzzle'),
+        wall: g('WallGroup'), roof: g('RoofGroup'), chimney: g('Chimney'),
+        trunk: g('Trunk'), canopy: g('Canopy'),
+      };
+    }
+
+    function renderPonyCardPreviews() {
+      const pvRend = new THREE.WebGLRenderer({ alpha: true, antialias: true });
+      pvRend.setSize(160, 160);
+      pvRend.outputEncoding = THREE.sRGBEncoding;
+      const pvScene = new THREE.Scene();
+      pvScene.add(new THREE.HemisphereLight(0xffffff, 0x7a5ea8, 1.1));
+      const dl = new THREE.DirectionalLight(0xfff6dc, 1.4);
+      dl.position.set(2.5, 4.0, 4.5); pvScene.add(dl);
+      const pvCam = new THREE.PerspectiveCamera(34, 1, 0.1, 20);
+      pvCam.position.set(0.95, 1.82, -3.55);
+      pvCam.lookAt(0, 1.38, 0);
+
+      ['twilight', 'rainbow', 'sunny'].forEach((k) => {
+        const m = cloneModel(`pony_${k}`);
+        m.rotation.y = 0.25;
+        pvScene.add(m);
+        pvRend.render(pvScene, pvCam);
+        const cv = document.getElementById(`prev-${k}`);
+        if (cv) {
+          const ctx = cv.getContext('2d');
+          ctx.clearRect(0, 0, cv.width, cv.height);
+          ctx.drawImage(pvRend.domElement, 0, 0, cv.width, cv.height);
+        }
+        pvScene.remove(m);
+      });
+      pvRend.dispose();
+    }
+
+    function loadAllModels() {
+      const bundle = window.GAME_MODELS || {};
+      const keys = Object.keys(bundle);
+      let loaded = 0;
+      if (keys.length === 0) {
+        alert('Не найден models_bundle.js — убедись, что файл рядом с index.html');
+        return;
+      }
+      keys.forEach((key) => {
+        const buf = b64ToArrayBuffer(bundle[key]);
+        loader.parse(buf, '', (gltf) => {
+          enableShadows(gltf.scene);
+          MODEL_TEMPLATES[key] = gltf.scene;
+          loaded++;
+          ui.startBtn.textContent = `Загрузка 3D… ${loaded}/${keys.length}`;
+          if (loaded === keys.length) {
+            renderPonyCardPreviews();
+            ui.startBtn.disabled = false;
+            ui.startBtn.textContent = 'ИГРАТЬ';
+            loadStage(0, true);
+          }
+        }, (err) => {
+          console.error('GLB parse error:', key, err);
+        });
+      });
+    }
+
+    // ==================== WORLD CONTAINERS ====================
+    const worldGrp = new THREE.Group();
+    scene.add(worldGrp);
+    const fxGrp = new THREE.Group();
+    scene.add(fxGrp);
+
+    // Sky Dome
+    const skyGeo = new THREE.SphereGeometry(155, 24, 16);
+    const skyMat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false,
+      uniforms: {
+        uTop: { value: new THREE.Color(0x2a9df4) },
+        uBot: { value: new THREE.Color(0xdff7ff) },
+      },
+      vertexShader: `varying vec3 vPos; void main(){ vPos = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `varying vec3 vPos; uniform vec3 uTop, uBot; void main(){ float h = clamp(normalize(vPos).y * 1.6 + 0.12, 0.0, 1.0); gl_FragColor = vec4(mix(uBot, uTop, pow(h, 0.85)), 1.0); }`,
+    });
+    const skyMesh = new THREE.Mesh(skyGeo, skyMat);
+    scene.add(skyMesh);
+
+    // Guiding 3D Golden Arrow above the pony!
+    const guideGrp = new THREE.Group();
+    const arrowMat = new THREE.MeshStandardMaterial({ color: 0xffe066, emissive: 0xffc830, emissiveIntensity: 0.75, roughness: 0.2 });
+    const arrowCone = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.72, 8), arrowMat);
+    arrowCone.rotation.x = -Math.PI / 2;
+    arrowCone.position.z = -0.36;
+    const arrowShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.55, 8), arrowMat);
+    arrowShaft.rotation.x = Math.PI / 2;
+    arrowShaft.position.z = 0.12;
+    guideGrp.add(arrowCone, arrowShaft);
+    scene.add(guideGrp);
+
+    // Fluffy drifting 3D clouds
+    const clouds = [];
+    const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, emissive: 0xffeefe, emissiveIntensity: 0.15 });
+    for (let i = 0; i < 14; i++) {
+      const cg = new THREE.Group();
+      const puffs = 3 + (i % 3);
+      for (let p = 0; p < puffs; p++) {
+        const s = 2.4 + Math.random() * 2.0;
+        const m = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 8), cloudMat);
+        m.scale.set(1.3, 0.62, 1.0);
+        m.position.set((p - puffs / 2) * 2.6, Math.random() * 0.8, (Math.random() - 0.5) * 1.4);
+        cg.add(m);
+      }
+      cg.position.set((Math.random() - 0.5) * 130, 22 + Math.random() * 14, -40 + Math.random() * 80);
+      cg.userData.spd = 0.7 + Math.random() * 1.1;
+      clouds.push(cg);
+      scene.add(cg);
+    }
 
     // ==================== STATE ====================
     let selectedPonyKey = 'twilight';
     let selectedDiffKey = 'normal';
     let state = 'menu';
-    let stageIdx = 0;
-    let phase = 'combat';
+    let stageIdx = 0, waveIdx = 0, phase = 'combat';
     let stageKills = 0, stageTotalMonsters = 0;
-    let score = 0, totalKills = 0, totalBadges = 0;
+    let score = 0, totalKills = 0, totalBadges = 0, totalPropsBroken = 0;
     let combo = 0, comboTimer = 0;
-    let time = 0, hurtFlash = 0, superFlash = 0, shake = 0;
-    let bossReinforced = false;
+    let time = 0, hurtFlash = 0, shake = 0;
 
-    let pony = { x: 0, z: 14, yaw: 0, speed: 0, gallop: 0, hp: 115, maxHp: 115, energy: 40, fireCd: 0, muzzle: 0, invuln: 0, spec: PONIES.twilight };
-    let cam = { x: 0, y: 3.1, z: 20, tx: 0, ty: 1.5, tz: 10, fov: 0.96 };
-    let monsters = [], badges = [], bolts = [], enemyBolts = [], pickups = [], particles = [], shockwaves = [], borderTrees = [], weather = [];
+    let pony = { x: 0, z: 16, yaw: 0, speed: 0, gallop: 0, hp: 120, maxHp: 120, energy: 40, fireCd: 0, recoil: 0, invuln: 0, mesh: null, rig: null, spec: PONIES.twilight };
+    let monsters = [], badges = [], obstacles = [], bolts = [], enemyBolts = [], pickups = [], debris = [], petals = [], rings = [], dmgPopups = [];
+    let barEls = [];
+    let smokeAccum = 0, dustAccum = 0;
 
+    // Shared small geometries for crisp performance
+    const geoBolt = new THREE.SphereGeometry(0.32, 10, 8);
+    const geoChunk = new THREE.BoxGeometry(0.45, 0.34, 0.45);
+    const geoPuff = new THREE.SphereGeometry(0.28, 7, 6);
+    const geoRing = new THREE.RingGeometry(0.55, 0.92, 24);
+    const geoPetal = new THREE.PlaneGeometry(0.32, 0.22);
+    const geoPickup = new THREE.OctahedronGeometry(0.52, 0);
+
+    // ==================== INPUT ====================
     const keys = {}; let mouseFire = false;
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
@@ -1408,7 +846,7 @@
       if (k === 'p' || k === 'escape') ui.pauseBtn.click();
     });
     window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
-    glCanvas.addEventListener('mousedown', (e) => { if (e.button === 0 && state === 'playing') { ensureAudio(); mouseFire = true; } });
+    canvas.addEventListener('mousedown', (e) => { if (e.button === 0 && state === 'playing') { ensureAudio(); mouseFire = true; } });
     window.addEventListener('mouseup', () => { mouseFire = false; });
 
     document.querySelectorAll('.pony-card').forEach((card) => {
@@ -1417,6 +855,7 @@
         card.classList.add('selected');
         selectedPonyKey = card.dataset.pony;
         pony.spec = PONIES[selectedPonyKey];
+        if (state === 'menu' && MODEL_TEMPLATES[`pony_${selectedPonyKey}`]) spawnHeroMesh();
       });
     });
     document.querySelectorAll('.diff-btn').forEach((btn) => {
@@ -1432,7 +871,8 @@
       else if (state === 'paused') { ui.endScreen.classList.add('hidden'); state = 'playing'; }
     });
     ui.startBtn.addEventListener('click', () => {
-      ensureAudio(); score = 0; totalKills = 0; totalBadges = 0;
+      if (ui.startBtn.disabled) return;
+      ensureAudio(); score = 0; totalKills = 0; totalBadges = 0; totalPropsBroken = 0;
       ui.startScreen.classList.add('hidden');
       loadStage(0);
     });
@@ -1450,170 +890,443 @@
       ui.statScore.textContent = score;
       ui.statKills.textContent = totalKills;
       ui.statBadges.textContent = totalBadges;
+      ui.statProps.textContent = totalPropsBroken;
       ui.endBtn.textContent = btn;
       ui.endScreen.classList.remove('hidden');
     }
 
-    function spawnMonsterObj(m, diff) {
-      const baseHp = m.type === 'boss' ? 420 : m.type === 'wolf' ? 125 : m.type === 'changeling' ? 76 : 56;
-      const baseSpd = m.type === 'boss' ? 3.8 : m.type === 'wolf' ? 4.9 : m.type === 'changeling' ? 4.0 : 4.2;
-      return {
-        type: m.type, x: m.x, z: m.z,
-        y: m.type === 'changeling' ? 1.85 : m.type === 'boss' ? 2.6 : m.type === 'wolf' ? 1.55 : 1.15,
-        r: m.type === 'boss' ? 1.9 : m.type === 'wolf' ? 1.25 : 0.95,
-        hp: Math.round(baseHp * diff.hpMul), maxHp: Math.round(baseHp * diff.hpMul),
-        spd: baseSpd * diff.spdMul,
-        fireCd: (1.2 + Math.random() * 1.4) * diff.fireMul,
-        lungeCd: 2.2 + Math.random() * 1.6,
-        lungeTimer: 0, telegraph: 0, lungeDirX: 0, lungeDirZ: -1,
-        hitFlash: 0, phase: Math.random() * 6.28,
+    // ==================== FX HELPERS ====================
+    function spawnDmgPopup(wx, wy, wz, text, color = '#ffe066', scale = 1.0) {
+      const el = document.createElement('div');
+      el.className = 'dmg-num';
+      el.textContent = text;
+      el.style.color = color;
+      el.style.fontSize = `${Math.round(18 * scale)}px`;
+      fxLayer.appendChild(el);
+      dmgPopups.push({ x: wx, y: wy, z: wz, vy: 2.8, life: 0.78, maxLife: 0.78, el });
+    }
+
+    function spawnDebris(x, y, z, colors, count = 10, spd = 7.0, size = 1.0, grav = 18, life = 1.0, shape = 'chunk') {
+      for (let i = 0; i < count; i++) {
+        const col = colors[i % colors.length];
+        const mat = new THREE.MeshStandardMaterial({ color: col, roughness: shape === 'puff' ? 0.9 : 0.45, transparent: shape === 'puff', opacity: shape === 'puff' ? 0.78 : 1.0 });
+        const m = new THREE.Mesh(shape === 'puff' ? geoPuff : geoChunk, mat);
+        const s = size * (0.65 + Math.random() * 0.75);
+        m.scale.setScalar(s);
+        m.position.set(x + (Math.random() - 0.5) * 0.6, y + Math.random() * 0.4, z + (Math.random() - 0.5) * 0.6);
+        m.castShadow = shape !== 'puff';
+        const ang = Math.random() * Math.PI * 2;
+        const sp = spd * (0.35 + Math.random() * 0.75);
+        fxGrp.add(m);
+        debris.push({
+          mesh: m, vx: Math.cos(ang) * sp, vy: (shape === 'puff' ? 1.8 : 4.2) + Math.random() * (shape === 'puff' ? 2.2 : 5.2),
+          vz: Math.sin(ang) * sp, rx: (Math.random() - 0.5) * 9, ry: (Math.random() - 0.5) * 9,
+          grav, life: life * (0.7 + Math.random() * 0.5), maxLife: life, bounce: shape !== 'puff', puff: shape === 'puff',
+        });
+      }
+    }
+
+    function spawnRing(x, z, colHex, maxR = 4.5, dur = 0.42) {
+      const mat = new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.92, side: THREE.DoubleSide });
+      const m = new THREE.Mesh(geoRing, mat);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(x, 0.14, z);
+      m.scale.setScalar(0.5);
+      fxGrp.add(m);
+      rings.push({ mesh: m, r: 0.5, maxR, life: dur, maxLife: dur });
+    }
+
+    function setGroupFlash(mesh, on, colorHex = 0xffffff) {
+      mesh.traverse((ch) => {
+        if (ch.isMesh && ch.material && ch.material.emissive) {
+          if (on) {
+            if (ch.userData._origEmit === undefined) {
+              ch.userData._origEmit = ch.material.emissive.getHex();
+              ch.userData._origEmitInt = ch.material.emissiveIntensity;
+            }
+            ch.material.emissive.setHex(colorHex);
+            ch.material.emissiveIntensity = 0.85;
+          } else if (ch.userData._origEmit !== undefined) {
+            ch.material.emissive.setHex(ch.userData._origEmit);
+            ch.material.emissiveIntensity = ch.userData._origEmitInt;
+          }
+        }
+      });
+    }
+
+    // ==================== SPAWNERS ====================
+    function spawnHeroMesh() {
+      if (pony.mesh) worldGrp.remove(pony.mesh);
+      const m = cloneModel(`pony_${selectedPonyKey}`, true);
+      m.scale.setScalar(1.08);
+      m.position.set(pony.x, 0, pony.z);
+      m.rotation.y = -pony.yaw;
+      worldGrp.add(m);
+      pony.mesh = m;
+      pony.rig = grabRig(m);
+    }
+
+    function spawnMonster(spec, diff) {
+      const mesh = cloneModel(`enemy_${spec.type}`, true);
+      const sc = spec.type === 'boss' ? 1.45 : spec.type === 'wolf' ? 1.15 : spec.type === 'changeling' ? 1.10 : 0.78;
+      mesh.scale.setScalar(sc);
+      mesh.position.set(spec.x, 0, spec.z);
+      worldGrp.add(mesh);
+
+      const baseHp = spec.type === 'boss' ? 560 : spec.type === 'wolf' ? 115 : spec.type === 'changeling' ? 74 : 52;
+      const baseSpd = spec.type === 'boss' ? 4.0 : spec.type === 'wolf' ? 4.9 : spec.type === 'changeling' ? 4.2 : 3.9;
+      const hp = Math.round(baseHp * diff.hpMul);
+      const obj = {
+        type: spec.type, x: spec.x, z: spec.z, y: spec.type === 'changeling' ? 0.65 : 0,
+        r: spec.type === 'boss' ? 2.0 : spec.type === 'wolf' ? 1.25 : spec.type === 'changeling' ? 1.05 : 0.80,
+        baseScale: sc,
+        hp, maxHp: hp, spd: baseSpd * diff.spdMul,
+        fireCd: (1.2 + Math.random() * 1.3) * diff.fireMul,
+        lungeCd: 2.3 + Math.random() * 1.5, lungeTimer: 0, telegraph: 0, lungeDirX: 0, lungeDirZ: -1,
+        hitFlash: 0, phase: Math.random() * 6.28, yaw: 0,
+        dying: false, deathT: 0, mesh, rig: grabRig(mesh),
       };
+      monsters.push(obj);
+      return obj;
+    }
+
+    function spawnWave(idx) {
+      waveIdx = idx;
+      const st = STAGES[stageIdx];
+      const diff = DIFFS[selectedDiffKey];
+      const list = st.waves[idx];
+      list.forEach((m) => {
+        spawnMonster(m, diff);
+        spawnRing(m.x, m.z, m.type === 'boss' ? 0xff2e88 : 0xb56dff, m.type === 'boss' ? 5.5 : 2.6, 0.5);
+      });
+      if (idx > 0) {
+        sfx.wave();
+        showBanner(`⚡ Волна ${idx + 1} / ${st.waves.length}! Пришло ${list.length} монстров!`, 2.8);
+      }
+      updateHUD();
     }
 
     function loadStage(idx, menuPreview = false) {
       stageIdx = idx;
+      waveIdx = 0;
       const st = STAGES[idx];
       const spec = PONIES[selectedPonyKey];
       const diff = DIFFS[selectedDiffKey];
       phase = 'combat';
       stageKills = 0;
-      bossReinforced = false;
+      stageTotalMonsters = st.waves.reduce((s, w) => s + w.length, 0);
       combo = 0; comboTimer = 0;
 
-      pony = {
-        x: 0, z: st.halfSize - 7.5, yaw: 0, speed: 0, gallop: 0,
-        hp: spec.maxHp, maxHp: spec.maxHp, energy: 40, fireCd: 0, muzzle: 0, invuln: 0, spec,
-      };
-      cam.x = pony.x; cam.y = 3.1; cam.z = pony.z + 6.4;
+      // Clear previous world & fx
+      while (worldGrp.children.length) worldGrp.remove(worldGrp.children[0]);
+      while (fxGrp.children.length) fxGrp.remove(fxGrp.children[0]);
+      dmgPopups.forEach((d) => d.el.remove()); dmgPopups = [];
+      barEls.forEach((b) => b.remove()); barEls = [];
+      monsters = []; badges = []; obstacles = []; bolts = []; enemyBolts = []; pickups = []; debris = []; petals = []; rings = [];
 
-      monsters = st.monsters.map((m) => spawnMonsterObj(m, diff));
-      stageTotalMonsters = monsters.length;
-      badges = st.badges.map((b, i) => ({ x: b.x, z: b.z, col: b.col, tex: SPR.badges[i % SPR.badges.length], collected: false, pulse: i * 1.1 }));
-      bolts = []; enemyBolts = []; pickups = []; particles = []; shockwaves = [];
+      // Theme & Lighting
+      skyMat.uniforms.uTop.value.setHex(st.skyTop);
+      skyMat.uniforms.uBot.value.setHex(st.skyBot);
+      scene.fog = new THREE.Fog(st.fogCol, st.fogNear, st.fogFar);
+      hemiLight.color.setHex(st.hemiTop); hemiLight.groundColor.setHex(st.hemiBot);
+      sunLight.color.setHex(st.sunCol); sunLight.intensity = st.sunInt;
+      cloudMat.color.setHex(st.night ? 0xa38ed8 : 0xffffff);
 
-      // Border trees & scenery ring (procedural instancing!)
-      borderTrees = [];
-      const hs = st.halfSize + 3.2;
-      for (let i = -hs; i <= hs; i += 7.5) {
-        if (Math.abs(i) > 9) borderTrees.push({ x: i, z: -hs - 1.5, s: 7.5 + (Math.abs(Math.sin(i))*2) });
-        borderTrees.push({ x: i, z: hs + 2.5, s: 7.2 + (Math.abs(Math.cos(i))*2) });
-        borderTrees.push({ x: -hs - 1.5, z: i, s: 7.8 + (Math.abs(Math.sin(i*1.3))*2) });
-        borderTrees.push({ x:  hs + 1.5, z: i, s: 7.8 + (Math.abs(Math.cos(i*1.3))*2) });
+      // Ground plane with seamless painterly grass texture!
+      const hs = st.halfSize;
+      const gMat = new THREE.MeshStandardMaterial({ map: GROUND_TEX[st.ground], roughness: 0.92, metalness: 0.0 });
+      const ground = new THREE.Mesh(new THREE.PlaneGeometry(hs * 5.2, hs * 5.2), gMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      worldGrp.add(ground);
+
+      // Winding storybook center cobblestone path to the Castle/Barn!
+      const pathMat = new THREE.MeshStandardMaterial({ color: st.pathCol, roughness: 0.88 });
+      for (let z = hs - 2; z >= -hs - 12; z -= 2.6) {
+        const px = Math.sin(z * 0.12) * 1.6;
+        const stone = new THREE.Mesh(new THREE.CylinderGeometry(2.1 + Math.sin(z) * 0.3, 2.3, 0.08, 12), pathMat);
+        stone.position.set(px, 0.02, z);
+        stone.receiveShadow = true;
+        worldGrp.add(stone);
       }
 
-      // 170 drifting petals / leaves / stardust particles
-      weather = Array.from({ length: 170 }, () => ({
-        x: (Math.random() - 0.5) * st.halfSize * 2.1,
-        y: Math.random() * 12,
-        z: (Math.random() - 0.5) * st.halfSize * 2.1,
-        spd: 1.0 + Math.random() * 2.0,
-        phase: Math.random() * 6.28,
-      }));
+      // Rolling background pastel hills surrounding the arena (kept clear of border tree trunks!)
+      const hillMat = new THREE.MeshStandardMaterial({ color: st.night ? 0x2c1d5e : st.ground === 'field' ? 0x7c9c2c : 0x35963e, roughness: 0.96 });
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 16) * Math.PI * 2;
+        const dist = hs + 38 + (i % 3) * 10;
+        const r = 15 + (i % 4) * 4;
+        const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), hillMat);
+        hill.scale.set(1.5, 0.44 + (i % 2) * 0.14, 1.1);
+        hill.position.set(Math.cos(a) * dist, -4.5, Math.sin(a) * dist);
+        worldGrp.add(hill);
+      }
 
+      // Iconic Background Landmarks (unobstructed Friendship Castle!)
+      for (const l of st.landmarks) {
+        const lm = cloneModel(l.key, false);
+        lm.scale.setScalar(l.s);
+        lm.position.set(l.x, 0, l.z);
+        worldGrp.add(lm);
+      }
+
+      // Scenic border trees ring
+      const ringD = hs + 4.5;
+      for (let i = -ringD; i <= ringD; i += 8.2) {
+        const pts = [[i, ringD + 1.5], [-ringD - 1, i], [ringD + 1, i]];
+        if (Math.abs(i) > 10) pts.push([i, -ringD - 1.5]);
+        for (const [tx, tz] of pts) {
+          const tr = cloneModel(st.treeKey, false);
+          const ts = 1.25 + Math.abs(Math.sin(tx + tz)) * 0.35;
+          tr.scale.setScalar(ts);
+          tr.rotation.y = (tx * 0.7 + tz * 0.5) % 6.28;
+          tr.position.set(tx, 0, tz);
+          worldGrp.add(tr);
+        }
+      }
+
+      // Destructible Houses, Barns, Trees & Picket Fences!
+      for (const o of st.obstacles) {
+        const m = cloneModel(o.key, true);
+        m.scale.setScalar(o.s);
+        m.position.set(o.x, 0, o.z);
+        worldGrp.add(m);
+        const rig = grabRig(m);
+        obstacles.push({
+          key: o.key, x: o.x, z: o.z, r: o.r, s: o.s,
+          hp: o.hp, maxHp: o.hp, stage: 0, // 0=intact, 1=damaged, 2=heavy, 3=collapsed!
+          shake: 0, hitFlash: 0, broken: false, debris: o.debris,
+          mesh: m, rig,
+          origRoofY: rig.roof ? rig.roof.position.y : 0,
+        });
+      }
+
+      // 3D Element-of-Harmony Crystal Badges!
+      st.badges.forEach((b, i) => {
+        const bm = cloneModel('badge_crystal', true);
+        bm.traverse((ch) => {
+          if (ch.isMesh && ch.name.startsWith('Gem')) {
+            ch.material.color.setHex(b.col);
+            ch.material.emissive.setHex(b.col);
+            ch.material.emissiveIntensity = 0.85;
+          }
+        });
+        bm.scale.setScalar(1.25);
+        bm.position.set(b.x, 0.75, b.z);
+        worldGrp.add(bm);
+        // Subtle shield bubble until all waves cleared
+        const shield = new THREE.Mesh(
+          new THREE.SphereGeometry(1.45, 16, 12),
+          new THREE.MeshStandardMaterial({ color: 0xff80d0, transparent: true, opacity: 0.24, emissive: 0xff50b8, emissiveIntensity: 0.4, roughness: 0.1 })
+        );
+        shield.position.set(b.x, 1.35, b.z);
+        worldGrp.add(shield);
+        // Tall vertical light beam (visible when unlocked!)
+        const beam = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.45, 1.15, 18, 12, 1, true),
+          new THREE.MeshBasicMaterial({ color: b.col, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
+        );
+        beam.position.set(b.x, 9, b.z); beam.visible = false;
+        worldGrp.add(beam);
+        badges.push({ x: b.x, z: b.z, col: b.col, mesh: bm, shield, beam, collected: false, pulse: i * 1.1 });
+      });
+
+      // Drifting blossom petals / autumn leaves / stardust!
+      const pMat = new THREE.MeshBasicMaterial({ color: st.petalCol, side: THREE.DoubleSide, transparent: true, opacity: 0.85 });
+      for (let i = 0; i < 85; i++) {
+        const pm = new THREE.Mesh(geoPetal, pMat);
+        pm.position.set((Math.random() - 0.5) * hs * 2.1, 1 + Math.random() * 14, (Math.random() - 0.5) * hs * 2.1);
+        fxGrp.add(pm);
+        petals.push({ mesh: pm, spd: 0.9 + Math.random() * 1.6, phase: Math.random() * 6.28 });
+      }
+
+      // Hero Pony
+      pony.x = 0; pony.z = hs - 7.5; pony.yaw = 0; pony.speed = 0; pony.gallop = 0;
+      pony.hp = spec.maxHp; pony.maxHp = spec.maxHp; pony.energy = 40; pony.fireCd = 0; pony.recoil = 0; pony.invuln = 0;
+      pony.spec = spec;
+      spawnHeroMesh();
+
+      // Spawn Wave 1!
+      spawnWave(0);
       updateHUD();
       if (!menuPreview) {
         state = 'playing';
-        showBanner(`${st.name} — Победи ${stageTotalMonsters} монстров!`, 2.8);
+        showBanner(`${st.name} — Победи ${stageTotalMonsters} монстров! (Волна 1/${st.waves.length})`, 3.0);
       }
     }
 
+    // ==================== PHYSICS & COMBAT ====================
     function resolveWorld(ent, r) {
-      const st = STAGES[stageIdx];
-      const lim = st.halfSize - r - 0.8;
+      const hs = STAGES[stageIdx].halfSize;
+      const lim = hs - r - 0.8;
       ent.x = Math.max(-lim, Math.min(lim, ent.x));
       ent.z = Math.max(-lim, Math.min(lim, ent.z));
-      for (const o of st.obstacles) {
+      for (const o of obstacles) {
+        if (o.broken) continue; // collapsed rubble lets player run past cleanly!
         const dx = ent.x - o.x, dz = ent.z - o.z;
         const d = Math.hypot(dx, dz) || 0.01;
         const minD = r + o.r;
-        if (d < minD) { ent.x = o.x + (dx/d)*minD; ent.z = o.z + (dz/d)*minD; }
+        if (d < minD) { ent.x = o.x + (dx / d) * minD; ent.z = o.z + (dz / d) * minD; }
       }
     }
 
-    function spawnParticles(x, y, z, col, count = 12, spd = 5.5) {
-      for (let i = 0; i < count; i++) {
-        const a = Math.random() * 6.28, s = spd * (0.4 + Math.random() * 0.7);
-        particles.push({
-          x, y, z, vx: Math.cos(a)*s, vy: 1.8 + Math.random()*3.8, vz: Math.sin(a)*s,
-          col, life: 0.35 + Math.random()*0.35, maxLife: 0.7, size: 0.22 + Math.random()*0.22,
+    function damageObstacle(o, dmg, hitX, hitZ) {
+      if (o.broken) return;
+      o.hp = Math.max(0, o.hp - dmg);
+      o.shake = 0.24;
+      o.hitFlash = 0.10;
+      setGroupFlash(o.mesh, true, 0xffaa66);
+      sfx.crack();
+      spawnDebris(hitX, 1.8, hitZ, o.debris, 5, 5.8, 0.85, 19, 0.85, 'chunk');
+      spawnDebris(hitX, 2.0, hitZ, [0xe6e0dc], 3, 2.5, 1.1, -1.5, 0.9, 'puff');
+
+      const ratio = o.hp / o.maxHp;
+      if (ratio <= 0.68 && o.stage < 1) {
+        o.stage = 1;
+        // Pop chimney / silo off flying away!
+        if (o.rig.chimney) {
+          o.rig.chimney.visible = false;
+          spawnDebris(o.x + 1.1, 4.5, o.z, o.debris, 10, 7.5, 1.25, 18, 1.3, 'chunk');
+        }
+        // Darken walls slightly to show scorch/cracks
+        o.mesh.traverse((ch) => {
+          if (ch.isMesh && ch.material && ch.material.color) ch.material.color.multiplyScalar(0.84);
         });
+        spawnDmgPopup(o.x, 4.5, o.z, 'ТРЕЩИНА!', '#ffd166', 0.95);
       }
+      if (ratio <= 0.34 && o.stage < 2) {
+        o.stage = 2;
+        if (o.rig.roof) { o.rig.roof.rotation.z = 0.22; o.rig.roof.rotation.x = 0.10; }
+        if (o.rig.canopy) { o.rig.canopy.rotation.z = 0.28; o.rig.canopy.scale.setScalar(0.82); }
+        o.mesh.traverse((ch) => {
+          if (ch.isMesh && ch.material && ch.material.color) ch.material.color.multiplyScalar(0.76);
+        });
+        spawnDebris(o.x, 3.6, o.z, o.debris, 12, 8.2, 1.2, 18, 1.35, 'chunk');
+        spawnDmgPopup(o.x, 4.8, o.z, 'РУШИТСЯ!', '#ff7a59', 1.05);
+      }
+      if (o.hp <= 0 && !o.broken) {
+        o.broken = true; o.stage = 3; totalPropsBroken++;
+        sfx.collapse(); shake = Math.max(shake, 0.32);
+        spawnRing(o.x, o.z, 0xffaa44, o.r * 2.2, 0.52);
+        spawnDebris(o.x, 3.0, o.z, o.debris, 22, 9.5, 1.3, 18, 1.5, 'chunk');
+        spawnDebris(o.x, 2.2, o.z, [0xdcd6d0, 0x998e86], 10, 4.0, 2.0, -1.8, 1.6, 'puff');
+        spawnDmgPopup(o.x, 4.2, o.z, 'БАБАХ! +50', '#ffe066', 1.2);
+        score += 50;
+        // Collapse visuals cleanly!
+        if (o.rig.roof) { o.rig.roof.position.y = 0.55; o.rig.roof.rotation.z = 0.38; o.rig.roof.rotation.x = -0.18; }
+        if (o.rig.wall) { o.rig.wall.scale.y = 0.26; }
+        if (o.rig.canopy) { o.rig.canopy.position.y = 0.65; o.rig.canopy.rotation.z = 1.25; }
+        if (o.rig.trunk) { o.rig.trunk.scale.y = 0.22; }
+        if (o.key === 'prop_fence') { o.mesh.visible = false; }
+        // Reward kid with a surprise bonus heart or energy crystal!
+        if (Math.random() < 0.72) spawnPickup(o.x, o.z, Math.random() < 0.65 ? 'hp' : 'energy');
+      }
+    }
+
+    function spawnPickup(x, z, type) {
+      const col = type === 'hp' ? 0xff4d88 : 0x3ceeff;
+      const mat = new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.75, roughness: 0.15 });
+      const m = new THREE.Mesh(geoPickup, mat);
+      m.position.set(x, 0.9, z);
+      fxGrp.add(m);
+      pickups.push({ x, z, type, mesh: m, pulse: 0 });
     }
 
     function shoot() {
       const spec = pony.spec;
       if (pony.fireCd > 0) return;
       pony.fireCd = spec.fireRate;
-      pony.muzzle = 0.09;
+      pony.recoil = 0.22;
 
+      // Gentle magnetic auto-aim toward closest monster ahead so kids feel heroic!
       let yaw = pony.yaw;
-      let bestAng = 0.26;
+      let bestAng = 0.32;
       for (const m of monsters) {
+        if (m.dying) continue;
         const dx = m.x - pony.x, dz = m.z - pony.z, d = Math.hypot(dx, dz);
-        if (d > 26 || d < 0.7) continue;
+        if (d > 28 || d < 0.7) continue;
         let diff = Math.atan2(dx, -dz) - pony.yaw;
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         if (Math.abs(diff) < bestAng) { bestAng = Math.abs(diff); yaw = Math.atan2(dx, -dz); }
       }
       const fx = Math.sin(pony.yaw), fz = -Math.cos(pony.yaw);
-      const sx = pony.x + fx * 1.1 + Math.cos(pony.yaw) * 0.65;
-      const sz = pony.z + fz * 1.1 + Math.sin(pony.yaw) * 0.65;
+      const sx = pony.x + fx * 1.1 + Math.cos(pony.yaw) * 0.45;
+      const sz = pony.z + fz * 1.1 + Math.sin(pony.yaw) * 0.45;
+
+      const makeBolt = (ang, colHex, spd, dmg, r, splash) => {
+        const mat = new THREE.MeshBasicMaterial({ color: colHex });
+        const bm = new THREE.Mesh(geoBolt, mat);
+        bm.scale.setScalar(r / 0.32);
+        bm.position.set(sx, 1.32, sz);
+        fxGrp.add(bm);
+        bolts.push({ x: sx, y: 1.32, z: sz, vx: Math.sin(ang) * spd, vz: -Math.cos(ang) * spd, col: colHex, dmg, life: 1.1, r, splash, mesh: bm });
+      };
 
       if (spec.mode === 'spread') {
         sfx.spread();
-        [-0.15, 0, 0.15].forEach((off) => {
-          const a = yaw + off;
-          bolts.push({ x: sx, y: 1.25, z: sz, vx: Math.sin(a)*32, vz: -Math.cos(a)*32, col: off === 0 ? [1,0.9,0.28] : spec.boltRGB, dmg: spec.dmg, life: 0.9, r: 0.28, splash: false });
-        });
+        [-0.16, 0, 0.16].forEach((off) => makeBolt(yaw + off, off === 0 ? 0xffe066 : spec.boltHex, 34, spec.dmg, 0.28, false));
       } else {
         if (spec.mode === 'splash') sfx.cannon(); else sfx.shoot();
-        bolts.push({ x: sx, y: 1.25, z: sz, vx: Math.sin(yaw)*34, vz: -Math.cos(yaw)*34, col: spec.boltRGB, dmg: spec.dmg, life: 1.05, r: spec.mode === 'splash' ? 0.38 : 0.28, splash: spec.mode === 'splash' });
+        makeBolt(yaw, spec.boltHex, 36, spec.dmg, spec.mode === 'splash' ? 0.42 : 0.30, spec.mode === 'splash');
       }
     }
 
     function trySuper() {
       if (state !== 'playing' || pony.energy < 100) return;
-      pony.energy = 0; superFlash = 0.9; shake = 0.5; sfx.super();
-      shockwaves.push({ x: pony.x, z: pony.z, r: 1, maxR: 16, col: [1,0.88,0.35], life: 0.6 });
-      spawnParticles(pony.x, 1.2, pony.z, [1,0.88,0.35], 32, 10);
-      enemyBolts = [];
-      for (let i = monsters.length - 1; i >= 0; i--) {
-        if (Math.hypot(monsters[i].x - pony.x, monsters[i].z - pony.z) < 16) damageMonster(monsters[i], i, 150);
+      pony.energy = 0; shake = 0.55; sfx.super();
+      spawnRing(pony.x, pony.z, 0xffe066, 17, 0.65);
+      spawnRing(pony.x, pony.z, 0xff6ec7, 13, 0.52);
+      spawnDebris(pony.x, 1.2, pony.z, [0xffe066, 0xff6ec7, 0x4ef0ff], 26, 11, 0.85, 8, 0.9, 'chunk');
+      enemyBolts.forEach((b) => fxGrp.remove(b.mesh)); enemyBolts = [];
+      for (const m of monsters) {
+        if (!m.dying && Math.hypot(m.x - pony.x, m.z - pony.z) < 17) damageMonster(m, 160);
       }
-      showBanner('✨ РАДУЖНАЯ ВОЛНА!', 1.5);
+      showBanner('🌈 РАДУЖНАЯ ВОЛНА!', 1.7);
     }
 
-    function damageMonster(m, idx, dmg) {
+    function damageMonster(m, dmg) {
+      if (m.dying) return;
       const diff = DIFFS[selectedDiffKey];
-      m.hp -= dmg; m.hitFlash = 0.14; sfx.hit();
-      spawnParticles(m.x, m.y, m.z, [1, 0.7, 0.95], 6, 4.5);
-
-      // Boss calls 2 finite reinforcements at 50% HP on Normal/Hard!
-      if (m.type === 'boss' && !bossReinforced && m.hp > 0 && m.hp <= m.maxHp * 0.5 && selectedDiffKey !== 'easy') {
-        bossReinforced = true;
-        stageTotalMonsters += 2;
-        monsters.push(spawnMonsterObj({ type: 'changeling', x: m.x - 5, z: m.z + 2 }, diff));
-        monsters.push(spawnMonsterObj({ type: 'slime', x: m.x + 5, z: m.z + 2 }, diff));
-        showBanner('⚠️ Босс призвал подмогу (+2 монстра)!', 2.2);
-      }
+      // Damage knockback so monsters don't smother the hero pony!
+      const kdx = m.x - pony.x, kdz = m.z - pony.z, kd = Math.hypot(kdx, kdz) || 1;
+      m.x += (kdx / kd) * (m.type === 'boss' ? 0.35 : 0.95);
+      m.z += (kdz / kd) * (m.type === 'boss' ? 0.35 : 0.95);
+      resolveWorld(m, m.r * 0.72);
+      m.hp -= dmg;
+      m.hitFlash = 0.12;
+      setGroupFlash(m.mesh, true, 0xffffff);
+      sfx.hit();
+      spawnDebris(m.x, 1.4, m.z, [0xffd0f0, 0xffe066], 4, 4.8, 0.55, 14, 0.5, 'chunk');
+      spawnDmgPopup(m.x, m.type === 'boss' ? 4.4 : 2.5, m.z, `-${Math.round(dmg)}`, dmg >= 40 ? '#ffe066' : '#ffffff', dmg >= 40 ? 1.15 : 0.92);
 
       if (m.hp <= 0) {
+        m.dying = true; m.deathT = 0.45;
         sfx.kill(); stageKills++; totalKills++;
         combo = Math.min(5, combo + 1); comboTimer = 3.2;
-        score += Math.round((m.type === 'boss' ? 700 : m.type === 'wolf' ? 140 : 75) * diff.scoreMul * (1 + (combo - 1) * 0.25));
-        pony.energy = Math.min(100, pony.energy + (m.type === 'boss' ? 60 : 18));
-        spawnParticles(m.x, m.y, m.z, [1, 0.86, 0.3], m.type === 'boss' ? 38 : 16, 7);
-        shockwaves.push({ x: m.x, z: m.z, r: 0.4, maxR: 4.5, col: [1, 0.5, 0.85], life: 0.38 });
-        if (Math.random() < (selectedDiffKey === 'hard' ? 0.32 : 0.48)) {
-          pickups.push({ x: m.x, z: m.z, type: Math.random() < 0.62 ? 'hp' : 'energy', pulse: 0 });
+        score += Math.round((m.type === 'boss' ? 800 : m.type === 'wolf' ? 140 : 80) * diff.scoreMul * (1 + (combo - 1) * 0.25));
+        pony.energy = Math.min(100, pony.energy + (m.type === 'boss' ? 60 : 14));
+        spawnRing(m.x, m.z, m.type === 'boss' ? 0xff4fa3 : 0xffe066, m.type === 'boss' ? 6.5 : 3.2, 0.42);
+        spawnDebris(m.x, 1.3, m.z, m.type === 'slime' ? [0x8b35cc, 0xffe066] : m.type === 'wolf' ? [0x7a4b2a, 0x7dff6b] : [0x38f2ff, 0xff80d0], m.type === 'boss' ? 24 : 10, 7.2, 0.72, 16, 0.85, 'chunk');
+        if (Math.random() < (selectedDiffKey === 'hard' ? 0.30 : 0.46)) {
+          spawnPickup(m.x, m.z, Math.random() < 0.62 ? 'hp' : 'energy');
         }
-        monsters.splice(idx, 1);
+      }
+    }
 
-        if (monsters.length === 0 && phase === 'combat') {
-          phase = 'collect'; sfx.unlock(); superFlash = 0.6;
-          showBanner('💎 Все монстры побеждены! Собери кристаллы-значки!', 3.2);
-          badges.forEach((b) => shockwaves.push({ x: b.x, z: b.z, r: 0.6, maxR: 6.2, col: b.col, life: 0.55 }));
+    function checkWaveProgress() {
+      const alive = monsters.some((m) => !m.dying);
+      if (alive || phase !== 'combat') return;
+      const st = STAGES[stageIdx];
+      if (waveIdx + 1 < st.waves.length) {
+        spawnWave(waveIdx + 1);
+      } else {
+        phase = 'collect'; sfx.unlock();
+        showBanner('💎 Все монстры побеждены! Собери кристаллы-значки!', 3.4);
+        for (const b of badges) {
+          b.shield.visible = false;
+          b.beam.visible = true;
+          spawnRing(b.x, b.z, b.col, 5.5, 0.6);
         }
       }
     }
@@ -1621,175 +1334,377 @@
     function hurtPony(dmg) {
       if (pony.invuln > 0) return;
       pony.hp = Math.max(0, pony.hp - dmg);
-      pony.invuln = 0.82; hurtFlash = 0.85; shake = 0.38; combo = 0; sfx.hurt();
-      spawnParticles(pony.x, 1.1, pony.z, [1, 0.25, 0.45], 12, 5.5);
+      pony.invuln = 0.85; hurtFlash = 0.88; shake = 0.36; combo = 0; sfx.hurt();
+      spawnDebris(pony.x, 1.2, pony.z, [0xff4d88, 0xffa8c8], 8, 5.5, 0.55, 14, 0.6, 'chunk');
       if (pony.hp <= 0) {
         state = 'gameover';
         showEnd('Не получилось…', 'Монстры оказались сильнее. Попробуешь снова?', 'ЗАНОВО', '💔');
       }
     }
 
-    // ==================== UPDATE ====================
+    // ==================== ANIMATION HELPERS ====================
+    function animatePony(dt) {
+      const r = pony.rig;
+      if (!r) return;
+      const spdAbs = Math.abs(pony.speed);
+      const running = spdAbs > 0.6;
+      const g = pony.gallop;
+      const amp = running ? Math.min(1, spdAbs / 10) * 0.65 : 0.0;
+
+      // Real 4-leg diagonal gallop cycle!
+      if (r.legFL) r.legFL.rotation.x = Math.sin(g) * amp;
+      if (r.legBR) r.legBR.rotation.x = Math.sin(g) * amp;
+      if (r.legFR) r.legFR.rotation.x = Math.sin(g + Math.PI) * amp;
+      if (r.legBL) r.legBL.rotation.x = Math.sin(g + Math.PI) * amp;
+
+      // Graceful torso bounce & tilt
+      if (r.body) {
+        r.body.position.y = 1.02 + Math.abs(Math.sin(g)) * (running ? 0.16 : 0.025);
+        r.body.rotation.x = running ? Math.sin(g * 2) * 0.06 : 0;
+      }
+      // Flowing tail swish!
+      if (r.tail) {
+        r.tail.rotation.z = Math.sin(time * (running ? 9 : 3.2)) * (running ? 0.30 : 0.12);
+        r.tail.rotation.x = running ? 0.22 + Math.sin(g * 2) * 0.12 : 0;
+      }
+      // Head bob & curious turn lean
+      if (r.head) {
+        r.head.rotation.x = running ? Math.sin(g * 2 - 0.5) * 0.08 : Math.sin(time * 2) * 0.04;
+      }
+      // Wing flapping!
+      const wingSpd = running ? 11.5 : 3.6;
+      const wingAmp = running ? 0.42 : 0.14;
+      const wf = Math.sin(time * wingSpd) * wingAmp;
+      if (r.wingL) r.wingL.rotation.z =  wf + 0.08;
+      if (r.wingR) r.wingR.rotation.z = -wf - 0.08;
+      // Blaster recoil
+      if (r.blaster) r.blaster.position.z = pony.recoil * 0.42;
+
+      // Blink when invulnerable after taking damage
+      pony.mesh.visible = !(pony.invuln > 0 && Math.floor(time * 18) % 2 === 0);
+
+      // Hoof dust trail while running!
+      if (running && state === 'playing') {
+        dustAccum += dt;
+        if (dustAccum > 0.10) {
+          dustAccum = 0;
+          spawnDebris(pony.x + (Math.random() - 0.5) * 0.4, 0.18, pony.z + (Math.random() - 0.5) * 0.4, [0xfff5e0, 0xd8ecc8], 1, 1.1, 0.55, -0.6, 0.48, 'puff');
+        }
+      }
+    }
+
+    function animateMonster(m, dt) {
+      const r = m.rig;
+      if (m.dying) {
+        m.deathT -= dt;
+        const p = Math.max(0, m.deathT / 0.45);
+        m.mesh.scale.multiplyScalar(0.92);
+        m.mesh.rotation.y += dt * 12;
+        m.mesh.position.y += dt * 2.5;
+        return;
+      }
+      m.mesh.position.set(m.x, m.y, m.z);
+      m.mesh.rotation.y = -m.yaw;
+
+      if (m.type === 'slime') {
+        const sq = 1 + Math.sin(m.phase * 1.6) * 0.14;
+        const bs = m.baseScale || 0.78;
+        m.mesh.scale.set(bs * sq, bs / sq, bs * sq);
+        m.mesh.position.y = Math.abs(Math.sin(m.phase * 0.8)) * 0.55;
+      } else if (m.type === 'changeling') {
+        m.mesh.position.y = 0.72 + Math.sin(m.phase * 1.8) * 0.35;
+        const bf = Math.sin(time * 24 + m.phase) * 0.65;
+        if (r.wingL) r.wingL.rotation.z =  bf;
+        if (r.wingR) r.wingR.rotation.z = -bf;
+        if (r.tail) r.tail.rotation.z = Math.sin(m.phase) * 0.25;
+      } else if (m.type === 'wolf') {
+        const g = m.phase * 2.2;
+        if (r.legFL) r.legFL.rotation.x = Math.sin(g) * 0.55;
+        if (r.legBR) r.legBR.rotation.x = Math.sin(g) * 0.55;
+        if (r.legFR) r.legFR.rotation.x = Math.sin(g + Math.PI) * 0.55;
+        if (r.legBL) r.legBL.rotation.x = Math.sin(g + Math.PI) * 0.55;
+        if (r.jaw) r.jaw.rotation.x = 0.18 + Math.abs(Math.sin(m.phase * 2)) * 0.28;
+        if (r.tail) r.tail.rotation.z = Math.sin(m.phase * 2.5) * 0.35;
+      } else if (m.type === 'boss') {
+        m.mesh.position.y = 0.35 + Math.sin(m.phase * 0.9) * 0.32;
+        const bf = Math.sin(time * 5.2) * 0.48;
+        if (r.wingL) r.wingL.rotation.z =  bf;
+        if (r.wingR) r.wingR.rotation.z = -bf;
+        if (r.head) r.head.rotation.x = Math.sin(m.phase) * 0.08;
+        if (r.tail) r.tail.rotation.z = Math.sin(m.phase * 1.4) * 0.25;
+      }
+    }
+
+    // ==================== UPDATE LOOP ====================
+    const tmpVec = new THREE.Vector3();
     function update(dt) {
       time += dt;
       if (bannerTimer > 0 && (bannerTimer -= dt) <= 0) ui.banner.classList.remove('show');
-      hurtFlash = Math.max(0, hurtFlash - dt * 2.3);
-      superFlash = Math.max(0, superFlash - dt * 2.4);
+      hurtFlash = Math.max(0, hurtFlash - dt * 2.6);
+      hurtVig.style.opacity = (hurtFlash * 0.52).toFixed(2);
       shake = Math.max(0, shake - dt * 2.2);
       if (comboTimer > 0 && (comboTimer -= dt) <= 0) combo = 0;
 
-      const hs = STAGES[stageIdx].halfSize;
-      for (const w of weather) {
-        w.y -= w.spd * dt; w.x += Math.sin(time * 0.8 + w.phase) * 0.55 * dt;
-        if (w.y < 0.2) { w.y = 11 + Math.random() * 3; w.x = (Math.random() - 0.5) * hs * 2; w.z = (Math.random() - 0.5) * hs * 2; }
+      // Drifting 3D clouds
+      for (const cg of clouds) {
+        cg.position.x += cg.userData.spd * dt;
+        if (cg.position.x > 75) cg.position.x = -75;
       }
 
+      // Drifting petals / leaves / stardust
+      const hs = STAGES[stageIdx].halfSize;
+      for (const p of petals) {
+        p.mesh.position.y -= p.spd * dt;
+        p.mesh.position.x += Math.sin(time * 0.9 + p.phase) * 0.6 * dt;
+        p.mesh.rotation.x += dt * 1.8;
+        p.mesh.rotation.y += dt * 1.2;
+        if (p.mesh.position.y < 0.2) {
+          p.mesh.position.y = 12 + Math.random() * 4;
+          p.mesh.position.x = (Math.random() - 0.5) * hs * 2;
+          p.mesh.position.z = (Math.random() - 0.5) * hs * 2;
+        }
+      }
+
+      // Menu orbit preview!
       if (state === 'menu') {
-        const a = time * 0.28;
-        cam.x = pony.x + Math.sin(a) * 6.8; cam.z = pony.z + Math.cos(a) * 6.8;
-        cam.y = 2.6 + Math.sin(time * 0.6) * 0.2;
-        cam.tx = pony.x; cam.ty = 1.45; cam.tz = pony.z - 2.0;
+        const a = time * 0.34;
+        camera.position.set(pony.x + Math.sin(a) * 6.8, 2.85 + Math.sin(time * 0.6) * 0.18, pony.z + Math.cos(a) * 6.8);
+        camera.lookAt(pony.x, 1.55, pony.z - 0.5);
+        guideGrp.visible = false;
         pony.gallop += dt * 4.5;
+        animatePony(dt);
+        for (const m of monsters) { m.phase += dt * 3.0; animateMonster(m, dt); }
+        for (const b of badges) { b.pulse += dt * 2.5; b.mesh.rotation.y += dt * 1.6; b.mesh.position.y = 0.9 + Math.sin(b.pulse) * 0.22; }
         return;
       }
       if (state !== 'playing') return;
 
       pony.fireCd = Math.max(0, pony.fireCd - dt);
-      pony.muzzle = Math.max(0, pony.muzzle - dt);
+      pony.recoil = Math.max(0, pony.recoil - dt * 1.8);
       pony.invuln = Math.max(0, pony.invuln - dt);
 
       let turnIn = 0;
       if (keys['arrowleft'] || keys['a'] || keys['ф']) turnIn -= 1;
       if (keys['arrowright'] || keys['d'] || keys['в']) turnIn += 1;
-      pony.yaw += turnIn * 2.35 * dt;
+      pony.yaw += turnIn * 2.4 * dt;
 
       let moveIn = 0;
       if (keys['arrowup'] || keys['w'] || keys['ц']) moveIn += 1;
       if (keys['arrowdown'] || keys['s'] || keys['ы']) moveIn -= 1;
       const sprinting = !!keys['shift'] && moveIn > 0;
       const targetSpd = moveIn * (sprinting ? pony.spec.sprint : pony.spec.speed);
-      pony.speed += (targetSpd - pony.speed) * Math.min(1, dt * 11);
+      pony.speed += (targetSpd - pony.speed) * Math.min(1, dt * 12);
 
       pony.x += Math.sin(pony.yaw) * pony.speed * dt;
       pony.z += -Math.cos(pony.yaw) * pony.speed * dt;
       resolveWorld(pony, 0.85);
-      pony.gallop += dt * (Math.abs(pony.speed) > 0.6 ? (sprinting ? 13 : 9.5) : 2.5);
+      pony.gallop += dt * (Math.abs(pony.speed) > 0.6 ? (sprinting ? 14 : 10) : 2.6);
+
+      if (pony.mesh) {
+        pony.mesh.position.set(pony.x, 0, pony.z);
+        pony.mesh.rotation.y = -pony.yaw;
+        pony.mesh.rotation.z = -turnIn * 0.08 * (Math.abs(pony.speed) / 10);
+      }
+      animatePony(dt);
 
       if (keys[' '] || mouseFire) shoot();
 
-      // Smooth third-person camera behind drawn pony
+      // Smooth third-person camera behind pony!
       const fx = Math.sin(pony.yaw), fz = -Math.cos(pony.yaw);
-      const cDist = sprinting ? 7.2 : 6.4;
-      const k = Math.min(1, dt * 9.5);
-      cam.x += (Math.max(-hs+1.4, Math.min(hs-1.4, pony.x - fx*cDist)) - cam.x) * k;
-      cam.z += (Math.max(-hs+1.4, Math.min(hs-1.4, pony.z - fz*cDist)) - cam.z) * k;
-      cam.y += ((sprinting ? 3.1 : 3.35) - cam.y) * k;
-      cam.tx = pony.x + fx * 5.2; cam.ty = 1.6; cam.tz = pony.z + fz * 5.2;
-      cam.fov += ((sprinting ? 1.05 : 0.96) - cam.fov) * Math.min(1, dt * 6);
+      const cDist = sprinting ? 7.8 : 7.0;
+      const tx = Math.max(-hs + 1.5, Math.min(hs - 1.5, pony.x - fx * cDist));
+      const tz = Math.max(-hs + 1.5, Math.min(hs - 1.5, pony.z - fz * cDist));
+      const k = Math.min(1, dt * 9.0);
+      camera.position.x += (tx - camera.position.x) * k;
+      camera.position.z += (tz - camera.position.z) * k;
+      camera.position.y += ((sprinting ? 3.55 : 3.9) - camera.position.y) * k;
+      const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+      const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0;
+      camera.lookAt(pony.x + fx * 4.8 + sx, 1.55 + sy, pony.z + fz * 4.8);
+      camera.fov += ((sprinting ? 62 : 56) - camera.fov) * Math.min(1, dt * 6);
+      camera.updateProjectionMatrix();
 
-      const diff = DIFFS[selectedDiffKey];
-      const obsList = STAGES[stageIdx].obstacles;
+      // Update guiding 3D golden arrow pointing to nearest monster OR nearest badge!
+      let gTarget = null, bestD = 9999;
+      if (phase === 'combat') {
+        for (const m of monsters) { if (m.dying) continue; const d = Math.hypot(m.x - pony.x, m.z - pony.z); if (d < bestD) { bestD = d; gTarget = m; } }
+        arrowMat.color.setHex(0xff6ec7); arrowMat.emissive.setHex(0xff4da6);
+      } else {
+        for (const b of badges) { if (b.collected) continue; const d = Math.hypot(b.x - pony.x, b.z - pony.z); if (d < bestD) { bestD = d; gTarget = b; } }
+        arrowMat.color.setHex(0xffe066); arrowMat.emissive.setHex(0xffc830);
+      }
+      if (gTarget) {
+        guideGrp.visible = true;
+        guideGrp.position.set(pony.x, 3.0 + Math.sin(time * 4.5) * 0.14, pony.z);
+        guideGrp.rotation.y = -Math.atan2(gTarget.x - pony.x, -(gTarget.z - pony.z));
+      } else guideGrp.visible = false;
 
-      // Player bolts
+      // Update obstacles (hit shake, flash reset, smoke on damaged/collapsed!)
+      smokeAccum += dt;
+      const doSmoke = smokeAccum > 0.24;
+      if (doSmoke) smokeAccum = 0;
+      for (const o of obstacles) {
+        if (o.hitFlash > 0) { o.hitFlash -= dt; if (o.hitFlash <= 0) setGroupFlash(o.mesh, false); }
+        if (o.shake > 0) {
+          o.shake -= dt;
+          o.mesh.position.x = o.x + (Math.random() - 0.5) * 0.35;
+          o.mesh.position.z = o.z + (Math.random() - 0.5) * 0.35;
+        } else {
+          o.mesh.position.x = o.x; o.mesh.position.z = o.z;
+        }
+        if (doSmoke && (o.stage >= 1) && o.key !== 'prop_fence' && (!o.key.includes('tree') || o.stage >= 2)) {
+          spawnDebris(o.x, o.broken ? 1.0 : 3.2, o.z, [0xbdb6b0, 0x7d7672], 1, 0.9, 1.35, -1.4, 1.25, 'puff');
+        }
+      }
+
+      // Player magic bolts (hit monsters OR damage houses/trees/fences!)
       for (let i = bolts.length - 1; i >= 0; i--) {
         const b = bolts[i];
         b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
-        const blocked = Math.abs(b.x) > hs || Math.abs(b.z) > hs || obsList.some((o) => Math.hypot(b.x-o.x, b.z-o.z) < o.r * 0.85);
-        if (b.life <= 0 || blocked) { spawnParticles(b.x, b.y, b.z, b.col, 4, 3.5); bolts.splice(i, 1); continue; }
-        for (let j = monsters.length - 1; j >= 0; j--) {
-          const m = monsters[j];
-          if (Math.hypot(b.x - m.x, b.z - m.z) < m.r + b.r) {
-            if (b.splash) {
-              shockwaves.push({ x: b.x, z: b.z, r: 0.4, maxR: 4.2, col: [1,0.85,0.28], life: 0.32 });
-              for (let q = monsters.length - 1; q >= 0; q--) {
-                if (Math.hypot(b.x - monsters[q].x, b.z - monsters[q].z) < 4.0) damageMonster(monsters[q], q, b.dmg * (q === j ? 1 : 0.6));
-              }
-            } else damageMonster(m, j, b.dmg);
-            bolts.splice(i, 1); break;
+        b.mesh.position.set(b.x, b.y, b.z);
+        if (b.life <= 0 || Math.abs(b.x) > hs + 1 || Math.abs(b.z) > hs + 1) {
+          fxGrp.remove(b.mesh); bolts.splice(i, 1); continue;
+        }
+        let hit = false;
+        for (const o of obstacles) {
+          if (o.broken) continue;
+          if (Math.hypot(b.x - o.x, b.z - o.z) < o.r * 0.92 + b.r) {
+            damageObstacle(o, b.dmg, b.x, b.z);
+            hit = true; break;
           }
         }
+        if (!hit) {
+          for (const m of monsters) {
+            if (m.dying) continue;
+            if (Math.hypot(b.x - m.x, b.z - m.z) < m.r + b.r) {
+              if (b.splash) {
+                spawnRing(b.x, b.z, 0xffd23f, 4.4, 0.34);
+                for (const m2 of monsters) {
+                  if (!m2.dying && Math.hypot(b.x - m2.x, b.z - m2.z) < 4.2) damageMonster(m2, b.dmg * (m2 === m ? 1 : 0.6));
+                }
+              } else damageMonster(m, b.dmg);
+              hit = true; break;
+            }
+          }
+        }
+        if (hit) { fxGrp.remove(b.mesh); bolts.splice(i, 1); }
       }
 
       // Enemy bolts
       for (let i = enemyBolts.length - 1; i >= 0; i--) {
         const b = enemyBolts[i];
         b.x += b.vx * dt; b.z += b.vz * dt; b.life -= dt;
-        const blocked = Math.abs(b.x) > hs || Math.abs(b.z) > hs || obsList.some((o) => Math.hypot(b.x-o.x, b.z-o.z) < o.r * 0.82);
-        if (b.life <= 0 || blocked) { enemyBolts.splice(i, 1); continue; }
-        if (Math.hypot(b.x - pony.x, b.z - pony.z) < 1.0) { hurtPony(b.dmg); enemyBolts.splice(i, 1); }
+        b.mesh.position.set(b.x, b.y, b.z);
+        let hit = b.life <= 0 || Math.abs(b.x) > hs || Math.abs(b.z) > hs;
+        if (!hit) {
+          for (const o of obstacles) {
+            if (!o.broken && Math.hypot(b.x - o.x, b.z - o.z) < o.r * 0.85) {
+              damageObstacle(o, b.dmg * 0.45, b.x, b.z); // monsters can also damage houses!
+              hit = true; break;
+            }
+          }
+        }
+        if (!hit && Math.hypot(b.x - pony.x, b.z - pony.z) < 1.0) { hurtPony(b.dmg); hit = true; }
+        if (hit) { fxGrp.remove(b.mesh); enemyBolts.splice(i, 1); }
       }
 
-      // Monsters AI with telegraph lunges & volleys (real challenge!)
-      for (const m of monsters) {
-        m.hitFlash = Math.max(0, m.hitFlash - dt);
+      // Monsters AI
+      const diff = DIFFS[selectedDiffKey];
+      for (let i = monsters.length - 1; i >= 0; i--) {
+        const m = monsters[i];
+        if (m.hitFlash > 0) { m.hitFlash -= dt; if (m.hitFlash <= 0) setGroupFlash(m.mesh, false); }
         m.phase += dt * 4.5;
+        if (m.dying) {
+          animateMonster(m, dt);
+          if (m.deathT <= 0) { worldGrp.remove(m.mesh); monsters.splice(i, 1); checkWaveProgress(); }
+          continue;
+        }
         const dx = pony.x - m.x, dz = pony.z - m.z, d = Math.hypot(dx, dz) || 1;
+        m.yaw = Math.atan2(dx, -dz);
 
         if (m.type === 'wolf') {
           if (m.lungeTimer > 0) {
-            m.lungeTimer -= dt;
-            m.x += m.lungeDirX * m.spd * 2.5 * dt;
-            m.z += m.lungeDirZ * m.spd * 2.5 * dt;
+            m.lungeTimer -= dt; m.x += m.lungeDirX * m.spd * 2.4 * dt; m.z += m.lungeDirZ * m.spd * 2.4 * dt;
           } else if (m.telegraph > 0) {
-            m.telegraph -= dt;
-            if (m.telegraph <= 0) { m.lungeTimer = 0.42; m.lungeDirX = dx/d; m.lungeDirZ = dz/d; }
+            m.telegraph -= dt; setGroupFlash(m.mesh, true, 0xff3344);
+            if (m.telegraph <= 0) { m.lungeTimer = 0.40; m.lungeDirX = dx / d; m.lungeDirZ = dz / d; setGroupFlash(m.mesh, false); }
           } else {
-            m.x += (dx/d) * m.spd * dt; m.z += (dz/d) * m.spd * dt;
+            m.x += (dx / d) * m.spd * dt; m.z += (dz / d) * m.spd * dt;
             m.lungeCd -= dt;
-            if (m.lungeCd <= 0 && d < 12) {
-              m.telegraph = 0.45; m.lungeCd = 2.8 * diff.fireMul; sfx.telegraph();
-            }
+            if (m.lungeCd <= 0 && d < 13) { m.telegraph = 0.42; m.lungeCd = 2.9 * diff.fireMul; sfx.telegraph(); }
           }
         } else if (m.type === 'changeling' && d < 11) {
-          // Agile strafing
-          m.x += (-dz/d) * m.spd * 0.85 * Math.sin(m.phase * 0.35) * dt;
-          m.z += ( dx/d) * m.spd * 0.85 * Math.sin(m.phase * 0.35) * dt;
+          m.x += (-dz / d) * m.spd * 0.85 * Math.sin(m.phase * 0.35) * dt;
+          m.z += ( dx / d) * m.spd * 0.85 * Math.sin(m.phase * 0.35) * dt;
         } else {
-          m.x += (dx/d) * m.spd * dt; m.z += (dz/d) * m.spd * dt;
+          m.x += (dx / d) * m.spd * dt; m.z += (dz / d) * m.spd * dt;
         }
         resolveWorld(m, m.r * 0.72);
+        animateMonster(m, dt);
 
         if (m.type === 'changeling' || m.type === 'boss') {
           m.fireCd -= dt;
-          if (m.fireCd <= 0 && d < 25) {
-            m.fireCd = (m.type === 'boss' ? 1.55 : 2.3) * diff.fireMul;
+          if (m.fireCd <= 0 && d < 26) {
+            m.fireCd = (m.type === 'boss' ? 1.55 : 2.4) * diff.fireMul;
             const ang = Math.atan2(dx, -dz);
             const shots = m.type === 'boss'
-              ? (selectedDiffKey === 'hard' ? [-0.42, -0.21, 0, 0.21, 0.42] : [-0.28, 0, 0.28])
+              ? (selectedDiffKey === 'hard' ? [-0.42, -0.21, 0, 0.21, 0.42] : [-0.26, 0, 0.26])
               : (selectedDiffKey === 'hard' ? [-0.18, 0, 0.18] : [0]);
             shots.forEach((off) => {
               const a = ang + off;
-              const spd = (m.type === 'boss' ? 15.5 : 14) * diff.spdMul;
-              enemyBolts.push({ x: m.x, y: 1.5, z: m.z, vx: Math.sin(a)*spd, vz: -Math.cos(a)*spd, dmg: Math.round((m.type === 'boss' ? 18 : 13) * diff.dmgMul), life: 2.8 });
+              const spd = (m.type === 'boss' ? 15.5 : 13.8) * diff.spdMul;
+              const bm = new THREE.Mesh(geoBolt, new THREE.MeshBasicMaterial({ color: m.type === 'boss' ? 0xff4fa3 : 0x3ef2d6 }));
+              bm.scale.setScalar(1.05); bm.position.set(m.x, 1.4, m.z);
+              fxGrp.add(bm);
+              enemyBolts.push({ x: m.x, y: 1.4, z: m.z, vx: Math.sin(a) * spd, vz: -Math.cos(a) * spd, dmg: Math.round((m.type === 'boss' ? 18 : 12) * diff.dmgMul), life: 2.8, mesh: bm });
             });
           }
         }
+        if (d < m.r + 0.8) hurtPony(Math.round((m.type === 'boss' ? 22 : m.type === 'wolf' ? 15 : 11) * diff.dmgMul));
+      }
 
-        if (d < m.r + 0.82) hurtPony(Math.round((m.type === 'boss' ? 22 : m.type === 'wolf' ? 16 : 12) * diff.dmgMul));
+      // Soft monster separation so big waves never stack into one blob!
+      for (let i = 0; i < monsters.length; i++) {
+        const a = monsters[i]; if (a.dying) continue;
+        for (let j = i + 1; j < monsters.length; j++) {
+          const b = monsters[j]; if (b.dying) continue;
+          const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz) || 0.01;
+          const minD = a.r + b.r;
+          if (d < minD) {
+            const push = (minD - d) * 0.25;
+            a.x -= (dx / d) * push; a.z -= (dz / d) * push;
+            b.x += (dx / d) * push; b.z += (dz / d) * push;
+          }
+        }
       }
 
       // Pickups
       for (let i = pickups.length - 1; i >= 0; i--) {
         const p = pickups[i]; p.pulse += dt * 4;
-        if (Math.hypot(p.x - pony.x, p.z - pony.z) < 1.7) {
+        p.mesh.rotation.y += dt * 2.8;
+        p.mesh.position.y = 0.85 + Math.sin(p.pulse) * 0.22;
+        if (Math.hypot(p.x - pony.x, p.z - pony.z) < 1.75) {
           sfx.pickup();
-          if (p.type === 'hp') pony.hp = Math.min(pony.maxHp, pony.hp + 28);
-          else pony.energy = Math.min(100, pony.energy + 35);
-          spawnParticles(p.x, 1.0, p.z, p.type === 'hp' ? [1,0.4,0.65] : [0.3,0.95,1], 10, 4.5);
-          pickups.splice(i, 1);
+          if (p.type === 'hp') { pony.hp = Math.min(pony.maxHp, pony.hp + 30); spawnDmgPopup(p.x, 1.8, p.z, '+30 ❤️', '#ff70a6'); }
+          else { pony.energy = Math.min(100, pony.energy + 35); spawnDmgPopup(p.x, 1.8, p.z, '+35% ⚡', '#4ef0ff'); }
+          fxGrp.remove(p.mesh); pickups.splice(i, 1);
         }
       }
 
       // Badge collection
       let left = 0;
       for (const b of badges) {
-        b.pulse += dt * 3;
         if (b.collected) continue;
         left++;
-        if (phase === 'collect' && Math.hypot(b.x - pony.x, b.z - pony.z) < 2.0) {
+        b.pulse += dt * 3;
+        b.mesh.rotation.y += dt * (phase === 'collect' ? 2.4 : 1.0);
+        b.mesh.position.y = 0.85 + Math.sin(b.pulse) * 0.25;
+        b.shield.position.y = 1.45 + Math.sin(b.pulse) * 0.25;
+        if (phase === 'collect' && Math.hypot(b.x - pony.x, b.z - pony.z) < 2.2) {
           b.collected = true; left--; totalBadges++; score += Math.round(250 * diff.scoreMul); sfx.badge();
-          shockwaves.push({ x: b.x, z: b.z, r: 0.4, maxR: 5.5, col: b.col, life: 0.45 });
-          spawnParticles(b.x, 1.5, b.z, b.col, 22, 7.5);
+          b.mesh.visible = false; b.beam.visible = false; b.shield.visible = false;
+          spawnRing(b.x, b.z, b.col, 6.2, 0.5);
+          spawnDebris(b.x, 1.4, b.z, [b.col, 0xffffff], 14, 7.5, 0.6, 12, 0.85, 'chunk');
         }
       }
       if (phase === 'collect' && left === 0) {
@@ -1798,23 +1713,85 @@
         const stars = hpRatio > 0.65 ? '⭐⭐⭐' : hpRatio > 0.35 ? '⭐⭐' : '⭐';
         if (stageIdx + 1 < STAGES.length) {
           state = 'stageclear';
-          showEnd('Этап пройден!', `Монстры повержены, все значки собраны! Дальше — ${STAGES[stageIdx + 1].name}.`, 'СЛЕДУЮЩИЙ ЭТАП', stars);
+          showEnd('Этап пройден!', `Все волны повержены и значки собраны! Дальше — ${STAGES[stageIdx + 1].name}.`, 'СЛЕДУЮЩИЙ ЭТАП', stars);
         } else {
           state = 'victory';
-          showEnd('ПОБЕДА!', 'Ты защитила луга, поля и Замок Дружбы!', 'ИГРАТЬ СНОВА', stars);
+          showEnd('ПОБЕДА!', 'Ты защитила Луга, Яблочные поля и Замок Дружбы!', 'ИГРАТЬ СНОВА', stars);
         }
       }
 
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const pt = particles[i]; pt.x += pt.vx*dt; pt.y += pt.vy*dt; pt.z += pt.vz*dt; pt.vy -= 10*dt; pt.life -= dt;
-        if (pt.life <= 0) particles.splice(i, 1);
+      // Debris & smoke puffs
+      for (let i = debris.length - 1; i >= 0; i--) {
+        const d = debris[i];
+        d.life -= dt;
+        d.vy -= d.grav * dt;
+        d.mesh.position.x += d.vx * dt;
+        d.mesh.position.y += d.vy * dt;
+        d.mesh.position.z += d.vz * dt;
+        if (d.bounce && d.mesh.position.y < 0.16) {
+          d.mesh.position.y = 0.16; d.vy *= -0.45; d.vx *= 0.72; d.vz *= 0.72;
+        }
+        d.mesh.rotation.x += d.rx * dt;
+        d.mesh.rotation.y += d.ry * dt;
+        if (d.puff) { d.mesh.scale.multiplyScalar(1 + dt * 1.1); d.mesh.material.opacity = Math.max(0, (d.life / d.maxLife) * 0.65); }
+        else if (d.life < 0.25) d.mesh.scale.multiplyScalar(0.9);
+        if (d.life <= 0) { fxGrp.remove(d.mesh); d.mesh.material.dispose(); debris.splice(i, 1); }
       }
-      for (let i = shockwaves.length - 1; i >= 0; i--) {
-        const s = shockwaves[i]; s.life -= dt; s.r += (s.maxR - s.r) * Math.min(1, dt * 8);
-        if (s.life <= 0) shockwaves.splice(i, 1);
+
+      // Shockwave rings
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const rg = rings[i]; rg.life -= dt;
+        rg.r += (rg.maxR - rg.r) * Math.min(1, dt * 8.5);
+        rg.mesh.scale.setScalar(rg.r);
+        rg.mesh.material.opacity = Math.max(0, rg.life / rg.maxLife);
+        if (rg.life <= 0) { fxGrp.remove(rg.mesh); rg.mesh.material.dispose(); rings.splice(i, 1); }
       }
 
       updateHUD();
+    }
+
+    function projectOverlays() {
+      const W = window.innerWidth, H = window.innerHeight;
+      // Floating damage popups
+      const ddt = 0.016;
+      for (let i = dmgPopups.length - 1; i >= 0; i--) {
+        const d = dmgPopups[i];
+        d.life -= ddt; d.y += d.vy * ddt; d.vy *= 0.96;
+        if (d.life <= 0) { d.el.remove(); dmgPopups.splice(i, 1); continue; }
+        tmpVec.set(d.x, d.y, d.z).project(camera);
+        if (tmpVec.z > 1) { d.el.style.opacity = '0'; continue; }
+        d.el.style.left = `${(tmpVec.x * 0.5 + 0.5) * W}px`;
+        d.el.style.top = `${(-tmpVec.y * 0.5 + 0.5) * H}px`;
+        d.el.style.opacity = Math.min(1, d.life * 2.2).toFixed(2);
+      }
+      // Mini HP bars over damaged monsters & damaged houses!
+      const needed = [];
+      if (state === 'playing') {
+        for (const m of monsters) {
+          if (m.dying || m.type === 'boss' || m.hp >= m.maxHp) continue;
+          needed.push({ x: m.x, y: m.type === 'wolf' ? 2.55 : 2.25, z: m.z, r: m.hp / m.maxHp, col: '#ff4d88' });
+        }
+        for (const o of obstacles) {
+          if (o.broken || o.hp >= o.maxHp) continue;
+          needed.push({ x: o.x, y: o.key.includes('fence') ? 2.2 : 5.2, z: o.z, r: o.hp / o.maxHp, col: '#ffaa44' });
+        }
+      }
+      while (barEls.length < needed.length) {
+        const el = document.createElement('div'); el.className = 'world-bar';
+        el.innerHTML = '<div></div>'; fxLayer.appendChild(el); barEls.push(el);
+      }
+      for (let i = 0; i < barEls.length; i++) {
+        const el = barEls[i];
+        if (i >= needed.length) { el.style.display = 'none'; continue; }
+        const n = needed[i];
+        tmpVec.set(n.x, n.y, n.z).project(camera);
+        if (tmpVec.z > 1) { el.style.display = 'none'; continue; }
+        el.style.display = 'block';
+        el.style.left = `${(tmpVec.x * 0.5 + 0.5) * W}px`;
+        el.style.top = `${(-tmpVec.y * 0.5 + 0.5) * H}px`;
+        el.firstChild.style.width = `${Math.max(0, Math.min(100, n.r * 100))}%`;
+        el.firstChild.style.background = n.col;
+      }
     }
 
     function updateHUD() {
@@ -1824,7 +1801,7 @@
       ui.diffPill.textContent = DIFFS[selectedDiffKey].label;
       if (phase === 'combat') {
         ui.phaseText.classList.remove('collect');
-        ui.phaseText.textContent = `⚔️ Монстры: ${stageKills} / ${stageTotalMonsters}`;
+        ui.phaseText.textContent = `⚔️ Волна ${waveIdx + 1}/${st.waves.length} • ${stageKills} / ${stageTotalMonsters}`;
       } else {
         ui.phaseText.classList.add('collect');
         ui.phaseText.textContent = `💎 Собери значки: ${collected} / ${badges.length}`;
@@ -1838,7 +1815,7 @@
       ui.comboPill.style.display = combo > 1 ? 'flex' : 'none';
       ui.comboPill.textContent = `🔥 ×${combo}`;
 
-      const boss = monsters.find((m) => m.type === 'boss');
+      const boss = monsters.find((m) => m.type === 'boss' && !m.dying);
       if (boss && state === 'playing') {
         ui.bossBar.style.display = 'block';
         ui.bossHpTxt.textContent = Math.ceil(boss.hp);
@@ -1846,269 +1823,29 @@
       } else ui.bossBar.style.display = 'none';
     }
 
-    // ==================== RENDER ====================
-    let viewProj = Mat4.identity();
-    function bindQuad(prog, posBuf) {
-      gl.bindBuffer(gl.ARRAY_BUFFER, posBuf);
-      gl.enableVertexAttribArray(prog.a.aPos);
-      gl.vertexAttribPointer(prog.a.aPos, 3, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, quadUVBuf);
-      gl.enableVertexAttribArray(prog.a.aUV);
-      gl.vertexAttribPointer(prog.a.aUV, 2, gl.FLOAT, false, 0, 0);
-      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, quadIdxBuf);
-    }
-
-    function drawBillboard(tex, x, y, z, w, h, mirrorPass, tint = [1,1,1], flash = 0, flashCol = [1,1,1], alpha = 1, emit = 0, flipX = 0) {
-      const yaw = Math.atan2(cam.x - x, cam.z - z);
-      const sy = mirrorPass ? -h : h;
-      const py = mirrorPass ? -y : y;
-      const m = Mat4.trs(x, py, z, 0, yaw, 0, w, sy, 1);
-      gl.uniformMatrix4fv(progSpr.u.uModel, false, m);
-      gl.uniform1f(progSpr.u.uFlipX, flipX);
-      gl.uniform3fv(progSpr.u.uTint, tint);
-      gl.uniform3fv(progSpr.u.uFlashCol, flashCol);
-      gl.uniform1f(progSpr.u.uFlash, flash);
-      gl.uniform1f(progSpr.u.uAlpha, mirrorPass ? alpha * 0.45 : alpha);
-      gl.uniform1f(progSpr.u.uEmit, emit);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
-    }
-
-    function drawAddQuad(tx, ty, tz, sx, sy, col, intensity, mode, faceCam = true, rotX = 0) {
-      const yaw = faceCam ? Math.atan2(cam.x - tx, cam.z - tz) : 0;
-      const m = Mat4.trs(tx, ty, tz, rotX, yaw, 0, sx, sy, 1);
-      gl.uniformMatrix4fv(progAdd.u.uModel, false, m);
-      gl.uniform3fv(progAdd.u.uColor, col);
-      gl.uniform1f(progAdd.u.uIntensity, intensity);
-      gl.uniform1f(progAdd.u.uMode, mode);
-      gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
-    }
-
-    function renderSpritesPass(stage, mirrorPass) {
-      const drawList = [];
-      const add = (fn, x, z) => drawList.push({ fn, d: (x - cam.x)**2 + (z - cam.z)**2 });
-
-      // Distant storybook landmarks (Cottages, Barn, Castle of Friendship!)
-      for (const l of stage.landmarks) add(() => drawBillboard(SPR[l.texKey], l.x, 0, l.z, l.s, l.s, mirrorPass), l.x, l.z);
-      // Instanced border trees
-      for (const t of borderTrees) add(() => drawBillboard(SPR[stage.treeKey], t.x, 0, t.z, t.s, t.s, mirrorPass), t.x, t.z);
-      // Arena cover obstacles
-      for (const o of stage.obstacles) add(() => drawBillboard(SPR[o.texKey], o.x, 0, o.z, o.s, o.s, mirrorPass), o.x, o.z);
-      // Badge crystals
-      for (const b of badges) {
-        if (b.collected) continue;
-        const bob = 0.75 + Math.sin(b.pulse) * 0.25;
-        add(() => drawBillboard(b.tex, b.x, bob, b.z, 2.35, 2.35, mirrorPass, phase === 'collect' ? [1,1,1] : [0.75,0.75,0.85], 0, [1,1,1], phase === 'collect' ? 1 : 0.75, phase === 'collect' ? 0.42 : 0.1), b.x, b.z);
-      }
-      // Pickups
-      for (const p of pickups) {
-        const bob = 0.35 + Math.sin(p.pulse) * 0.18;
-        const tex = p.type === 'hp' ? SPR.badges[1] : SPR.badges[2];
-        add(() => drawBillboard(tex, p.x, bob, p.z, 1.35, 1.35, mirrorPass, [1,1,1], 0, [1,1,1], 1, 0.35), p.x, p.z);
-      }
-      // Monsters (with lively squash-and-stretch & facing flip!)
-      for (const m of monsters) {
-        const tex = SPR[m.type];
-        const baseSz = m.type === 'boss' ? 5.9 : m.type === 'wolf' ? 3.8 : m.type === 'changeling' ? 3.2 : 2.6;
-        const sq = 1 + Math.sin(m.phase * 1.4) * (m.type === 'slime' ? 0.08 : 0.035);
-        const w = baseSz * sq;
-        const h = baseSz / sq;
-        const bob = m.type === 'changeling' ? 0.65 + Math.sin(m.phase)*0.32 : Math.abs(Math.sin(m.phase))*0.18;
-        const flashCol = m.telegraph > 0 ? [1.0, 0.25, 0.2] : [1.0, 1.0, 1.0];
-        const flash = m.hitFlash > 0 ? 0.85 : m.telegraph > 0 ? (0.45 + 0.35 * Math.sin(time * 28)) : 0;
-        const toPonyCross = (pony.x - m.x) * (cam.z - m.z) - (pony.z - m.z) * (cam.x - m.x);
-        const mFlip = toPonyCross < 0 ? 1 : 0;
-        add(() => drawBillboard(tex, m.x, bob, m.z, w, h, mirrorPass, [1,1,1], flash, flashCol, 1, m.type === 'boss' ? 0.16 : 0.04, mFlip), m.x, m.z);
-      }
-      // Hero Pony — crisp illustrated cartoon sprite with auto front/back view, gallop squash-and-stretch & turn flip!
-      const pSet = SPR.pony[selectedPonyKey];
-      const frame = Math.floor(pony.gallop) % 2;
-      const toCamX = cam.x - pony.x, toCamZ = cam.z - pony.z;
-      const fwdDot = Math.sin(pony.yaw) * toCamX + (-Math.cos(pony.yaw)) * toCamZ;
-      const pTex = fwdDot > 0.5 ? (frame === 0 ? pSet.front0 : pSet.front1) : (frame === 0 ? pSet.back0 : pSet.back1);
-      const running = Math.abs(pony.speed) > 0.6;
-      const pBounce = Math.abs(Math.sin(pony.gallop)) * (running ? 0.26 : 0.03);
-      const pSquash = running ? (1 + Math.sin(pony.gallop * 2) * 0.045) : (1 + Math.sin(time * 2.5) * 0.015);
-      const turnFlip = (keys['arrowright'] || keys['d'] || keys['в']) ? 1 : 0;
-      const blinkFlash = pony.invuln > 0 && Math.floor(time * 16) % 2 === 0 ? 0.65 : 0;
-      add(() => drawBillboard(pTex, pony.x, pBounce, pony.z, 3.05 * pSquash, 3.05 / pSquash, mirrorPass, [1,1,1], blinkFlash, [1,0.4,0.6], 1, pony.muzzle > 0 ? 0.18 : 0, turnFlip), pony.x, pony.z);
-
-      drawList.sort((a, b) => b.d - a.d);
-      for (const item of drawList) item.fn();
-    }
-
-    function renderScene() {
-      const stage = STAGES[stageIdx];
-      const sx = shake > 0 ? (Math.random()-0.5)*shake : 0;
-      const sy = shake > 0 ? (Math.random()-0.5)*shake : 0;
-      const proj = Mat4.perspective(cam.fov, fbW / fbH, 0.2, 130);
-      const view = Mat4.lookAt(cam.x + sx, cam.y + sy, cam.z, cam.tx, cam.ty, cam.tz);
-      viewProj = Mat4.mul(proj, view);
-
-      // Pass 1: Render scene to offscreen FBO
-      gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFBO.fbo);
-      gl.viewport(0, 0, sceneFBO.w, sceneFBO.h);
-      gl.clearColor(stage.fogCol[0], stage.fogCol[1], stage.fogCol[2], 1.0);
-      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-
-      // Sky dome (sunny clouds / golden sunset / twilight stars + cartoon hills)
-      gl.disable(gl.DEPTH_TEST);
-      gl.useProgram(progSky.p);
-      gl.uniform3fv(progSky.u.uTopCol, stage.skyTop);
-      gl.uniform3fv(progSky.u.uMidCol, stage.skyMid);
-      gl.uniform3fv(progSky.u.uHorizCol, stage.skyHoriz);
-      gl.uniform3fv(progSky.u.uSunCol, stage.sunCol);
-      gl.uniform3fv(progSky.u.uCloudCol, stage.cloudCol);
-      gl.uniform3fv(progSky.u.uHillCol, stage.hillCol);
-      gl.uniform2f(progSky.u.uSunPos, 0.52 - Math.sin(pony.yaw) * 0.22, 0.72);
-      gl.uniform1f(progSky.u.uTime, time);
-      gl.uniform1f(progSky.u.uYaw, pony.yaw);
-      gl.uniform1f(progSky.u.uNight, stage.night);
-      gl.bindBuffer(gl.ARRAY_BUFFER, fsqBuf);
-      gl.enableVertexAttribArray(progSky.a.aPos);
-      gl.vertexAttribPointer(progSky.a.aPos, 2, gl.FLOAT, false, 0, 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
-
-      // Setup Sprite Shader for planar reflection pass
-      gl.enable(gl.BLEND);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
-      gl.useProgram(progSpr.p);
-      gl.uniformMatrix4fv(progSpr.u.uViewProj, false, viewProj);
-      gl.uniform3fv(progSpr.u.uFogCol, stage.fogCol);
-      gl.uniform3f(progSpr.u.uCamPos, cam.x, cam.y, cam.z);
-      gl.uniform1f(progSpr.u.uFogDen, stage.fogDen);
-      gl.uniform1i(progSpr.u.uTex, 0);
-      bindQuad(progSpr, quadPosBuf);
-      renderSpritesPass(stage, true);
-
-      // Semi-transparent glossy meadow/field/marble floor blended over planar reflections!
-      gl.useProgram(progFloor.p);
-      gl.uniformMatrix4fv(progFloor.u.uViewProj, false, viewProj);
-      const fs = stage.halfSize * 3.0;
-      gl.uniformMatrix4fv(progFloor.u.uModel, false, Mat4.trs(0, 0, 0, 0, 0, 0, fs, 1, fs));
-      gl.uniform2f(progFloor.u.uUVScale, 12, 12);
-      gl.uniform3fv(progFloor.u.uFogCol, stage.fogCol);
-      gl.uniform3f(progFloor.u.uCamPos, cam.x, cam.y, cam.z);
-      gl.uniform3fv(progFloor.u.uSunCol, stage.sunCol);
-      gl.uniform1f(progFloor.u.uFogDen, stage.fogDen);
-      gl.uniform1f(progFloor.u.uTime, time);
-      gl.uniform1f(progFloor.u.uMirror, stage.mirror);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, stage.floor);
-      gl.uniform1i(progFloor.u.uTex, 0);
-      bindQuad(progFloor, floorPosBuf);
-      gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
-
-      // Soft contact shadows under pony, monsters & badges
-      gl.useProgram(progSpr.p);
-      gl.uniformMatrix4fv(progSpr.u.uViewProj, false, viewProj);
-      bindQuad(progSpr, floorPosBuf);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, SPR.shadow);
-      const drawShadow = (x, z, s) => {
-        gl.uniformMatrix4fv(progSpr.u.uModel, false, Mat4.trs(x, 0.02, z, 0, 0, 0, s, 1, s));
-        gl.uniform1f(progSpr.u.uFlipX, 0); gl.uniform3f(progSpr.u.uTint, 1,1,1);
-        gl.uniform1f(progSpr.u.uFlash, 0); gl.uniform1f(progSpr.u.uAlpha, 0.65); gl.uniform1f(progSpr.u.uEmit, 0);
-        gl.drawElements(gl.TRIANGLES, 6, gl.UNSIGNED_SHORT, 0);
-      };
-      drawShadow(pony.x, pony.z, 2.4);
-      for (const m of monsters) drawShadow(m.x, m.z, m.r * 2.2);
-      for (const b of badges) if (!b.collected) drawShadow(b.x, b.z, 2.0);
-
-      // Main crisp hand-drawn cartoon sprites!
-      bindQuad(progSpr, quadPosBuf);
-      renderSpritesPass(stage, false);
-
-      // Additive magic bolts, volumetric light beams, petals & flashes
-      gl.useProgram(progAdd.p);
-      gl.uniformMatrix4fv(progAdd.u.uViewProj, false, viewProj);
-      gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
-      bindQuad(progAdd, quadCrdBuf);
-
-      // Unlocked Badge vertical Element beams!
-      for (const b of badges) {
-        if (b.collected) continue;
-        if (phase === 'collect') {
-          drawAddQuad(b.x, 5.5, b.z, 3.2, 11, b.col, 0.45, 1);
-          drawAddQuad(b.x, 1.8, b.z, 3.8, 3.8, b.col, 0.45, 0);
-        } else {
-          drawAddQuad(b.x, 1.7, b.z, 3.2, 3.2, [1.0, 0.45, 0.8], 0.35, 0);
-        }
-      }
-      // Muzzle flash
-      if (pony.muzzle > 0) {
-        const fx = Math.sin(pony.yaw), fz = -Math.cos(pony.yaw);
-        drawAddQuad(pony.x + fx*1.3 + Math.cos(pony.yaw)*0.65, 1.25, pony.z + fz*1.3 + Math.sin(pony.yaw)*0.65, 2.8, 2.8, pony.spec.boltRGB, 0.95, 0);
-      }
-      // Magic bolts
-      for (const b of bolts) drawAddQuad(b.x, b.y, b.z, b.r*5.5, b.r*5.5, b.col, 0.95, 0);
-      for (const b of enemyBolts) drawAddQuad(b.x, b.y, b.z, 1.85, 1.85, [0.42, 1.0, 0.82], 0.88, 0);
-      // Floor shockwaves
-      for (const s of shockwaves) drawAddQuad(s.x, 0.14, s.z, s.r*2, s.r*2, s.col, Math.max(0, s.life*1.6), 2, false, -Math.PI/2);
-      // Burst particles
-      for (const pt of particles) drawAddQuad(pt.x, pt.y, pt.z, pt.size*3.2, pt.size*3.2, pt.col, Math.max(0, pt.life/pt.maxLife), 0);
-      // Instanced drifting petals / leaves / stardust
-      for (const w of weather) drawAddQuad(w.x, w.y, w.z, 0.36, 0.36, stage.particleCol, 0.48, 0);
-
-      gl.disable(gl.BLEND);
-
-      // Pass 2 & 3: HDR Bloom extract + Gaussian Blur
-      if (progAdd.a.aUV >= 0) gl.disableVertexAttribArray(progAdd.a.aUV);
-      gl.bindFramebuffer(gl.FRAMEBUFFER, bloomA.fbo);
-      gl.viewport(0, 0, bloomA.w, bloomA.h);
-      gl.useProgram(progBright.p);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneFBO.tex);
-      gl.uniform1i(progBright.u.uTex, 0);
-      gl.bindBuffer(gl.ARRAY_BUFFER, fsqBuf);
-      gl.enableVertexAttribArray(progBright.a.aPos);
-      gl.vertexAttribPointer(progBright.a.aPos, 2, gl.FLOAT, false, 0, 0);
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
-
-      gl.useProgram(progBlur.p);
-      gl.uniform1i(progBlur.u.uTex, 0);
-      for (let i = 0; i < 2; i++) {
-        gl.bindFramebuffer(gl.FRAMEBUFFER, bloomB.fbo);
-        gl.bindTexture(gl.TEXTURE_2D, bloomA.tex);
-        gl.uniform2f(progBlur.u.uDir, (1.4 + i) / bloomA.w, 0);
-        gl.drawArrays(gl.TRIANGLES, 0, 6);
-        gl.bindFramebuffer(gl.FRAMEBUFFER, bloomA.fbo);
-        gl.bindTexture(gl.TEXTURE_2D, bloomB.tex);
-        gl.uniform2f(progBlur.u.uDir, 0, (1.4 + i) / bloomA.h);
-        gl.drawArrays(gl.TRIANGLES, 0, 6);
-      }
-
-      // Pass 4: Composite + Color Grading
-      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-      gl.viewport(0, 0, fbW, fbH);
-      gl.useProgram(progComp.p);
-      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneFBO.tex);
-      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, bloomA.tex);
-      gl.uniform1i(progComp.u.uScene, 0);
-      gl.uniform1i(progComp.u.uBloom, 1);
-      gl.uniform3fv(progComp.u.uGrade, stage.grade);
-      gl.uniform1f(progComp.u.uBloomStr, stage.bloom);
-      gl.uniform1f(progComp.u.uHurt, hurtFlash);
-      gl.uniform1f(progComp.u.uFlash, superFlash);
-      gl.drawArrays(gl.TRIANGLES, 0, 6);
-    }
-
     function renderMinimap() {
       const st = STAGES[stageIdx], hs = st.halfSize, w = mmCanvas.width, h = mmCanvas.height;
       mm.clearRect(0, 0, w, h);
       const toX = (x) => ((x + hs) / (hs * 2)) * (w - 16) + 8;
       const toY = (z) => ((z + hs) / (hs * 2)) * (h - 16) + 8;
-      mm.fillStyle = 'rgba(130, 210, 140, 0.35)';
-      for (const o of st.obstacles) { mm.beginPath(); mm.arc(toX(o.x), toY(o.z), 6, 0, 7); mm.fill(); }
+      for (const o of obstacles) {
+        if (o.broken) continue;
+        mm.fillStyle = o.stage > 0 ? 'rgba(255,180,90,0.55)' : 'rgba(130, 220, 140, 0.45)';
+        mm.beginPath(); mm.arc(toX(o.x), toY(o.z), o.key.includes('cottage') || o.key.includes('barn') ? 6 : 4, 0, 7); mm.fill();
+      }
       for (const b of badges) {
         if (b.collected) continue;
         mm.fillStyle = phase === 'collect' ? '#ffe066' : 'rgba(255, 224, 102, 0.45)';
         mm.beginPath(); mm.arc(toX(b.x), toY(b.z), phase === 'collect' ? 4.8 : 3.2, 0, 7); mm.fill();
       }
       for (const m of monsters) {
+        if (m.dying) continue;
         mm.fillStyle = m.type === 'boss' ? '#ff2e93' : '#ff5f6d';
-        mm.beginPath(); mm.arc(toX(m.x), toY(m.z), m.type === 'boss' ? 5.5 : 3.4, 0, 7); mm.fill();
+        mm.beginPath(); mm.arc(toX(m.x), toY(m.z), m.type === 'boss' ? 5.5 : 3.2, 0, 7); mm.fill();
       }
       const px = toX(pony.x), py = toY(pony.z);
       mm.strokeStyle = '#67f0ff'; mm.lineWidth = 2.2;
-      mm.beginPath(); mm.moveTo(px, py); mm.lineTo(px + Math.sin(pony.yaw)*12, py - Math.cos(pony.yaw)*12); mm.stroke();
+      mm.beginPath(); mm.moveTo(px, py); mm.lineTo(px + Math.sin(pony.yaw) * 12, py - Math.cos(pony.yaw) * 12); mm.stroke();
       mm.fillStyle = '#67f0ff'; mm.beginPath(); mm.arc(px, py, 4.5, 0, 7); mm.fill();
     }
 
@@ -2117,12 +1854,13 @@
       const dt = Math.min(0.05, (now - lastT) / 1000 || 0.016);
       lastT = now;
       update(dt);
-      renderScene();
+      renderer.render(scene, camera);
+      projectOverlays();
       if (state === 'playing' || state === 'paused') renderMinimap();
       requestAnimationFrame(loop);
     }
 
-    loadStage(0, true);
+    loadAllModels();
     requestAnimationFrame(loop);
   })();
   </script>

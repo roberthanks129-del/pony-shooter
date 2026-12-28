@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Пони-Магия 3D v7 — Полёт на крыльях и Радужная гонка</title>
+  <title>Пони-Магия 3D v8 — Сказочный Понивилль (Blender Toon)</title>
   <script src="vendor/three.min.js"></script>
   <script src="vendor/GLTFLoader.js"></script>
   <script src="models_bundle.js"></script>
@@ -282,10 +282,10 @@
   <!-- Start Screen -->
   <div id="start-screen" class="overlay">
     <div class="card">
-      <h1>Пони-Магия 3D <span style="font-size:0.52em;vertical-align:super;opacity:0.95;">v7</span></h1>
+      <h1>Пони-Магия 3D <span style="font-size:0.52em;vertical-align:super;opacity:0.95;">v8</span></h1>
       <p class="subtitle">
-        <b>Полёт на крыльях</b>, радужные кольца и <b>новый этап «Радужная гонка в облаках»</b>!
-        Живые 3D-пони из Blender, разрушаемые домики и волны монстров.
+        <b>Сказочный стиль как в мультике:</b> цел-шейдинг с обводкой, дорога из брусчатки с <b>зеркальными лужами и брызгами</b>,
+        солнечные лучи, тюки сена, постаменты со звёздами и <b>парящий золотой бластер</b>!
       </p>
 
       <div class="pony-picker">
@@ -551,11 +551,75 @@
       return tex;
     }
 
+    // Soft 3-step storybook Toon gradient texture (DataTexture — instant cel-shading!)
+    const toonData = new Uint8Array([
+      138, 138, 138, 255,
+      206, 206, 206, 255,
+      255, 255, 255, 255,
+    ]);
+    const toonGrad = new THREE.DataTexture(toonData, 3, 1, THREE.RGBAFormat);
+    toonGrad.minFilter = THREE.NearestFilter;
+    toonGrad.magFilter = THREE.NearestFilter;
+    toonGrad.needsUpdate = true;
+
+    const outlineMat = new THREE.MeshBasicMaterial({ color: 0x3a2444, side: THREE.BackSide });
+
+    // Hand-painted seamless Cobblestone Road texture (warm rounded stones + mossy grass!)
+    function makeCobbleTexture() {
+      const S = 512;
+      const cv = document.createElement('canvas'); cv.width = S; cv.height = S;
+      const c = cv.getContext('2d');
+      const rnd = mulberry32(909);
+      c.fillStyle = '#5da449'; c.fillRect(0, 0, S, S);
+      // Warm sandy soil under road center
+      const gr = c.createLinearGradient(0, 0, S, 0);
+      gr.addColorStop(0, 'rgba(93,164,73,0)');
+      gr.addColorStop(0.12, '#a38d68');
+      gr.addColorStop(0.5, '#b8a07a');
+      gr.addColorStop(0.88, '#a38d68');
+      gr.addColorStop(1, 'rgba(93,164,73,0)');
+      c.fillStyle = gr; c.fillRect(0, 0, S, S);
+      // Painterly rounded stone cobbles
+      const stoneCols = ['#c8ba9f', '#b5a892', '#d2c5aa', '#a99d88', '#c2b298'];
+      for (let row = 0; row < 10; row++) {
+        const y = row * 52 + 26;
+        const off = (row % 2) * 32;
+        for (let col = 0; col < 7; col++) {
+          const x = 68 + col * 62 + (off - 16) + (rnd() - 0.5) * 10;
+          if (x < 56 || x > S - 56) continue;
+          const rx = 22 + rnd() * 9, ry = 17 + rnd() * 6;
+          c.fillStyle = stoneCols[Math.floor(rnd() * stoneCols.length)];
+          c.strokeStyle = '#625646';
+          c.lineWidth = 3.2;
+          c.beginPath(); c.ellipse(x, y + (rnd() - 0.5) * 6, rx, ry, (rnd() - 0.5) * 0.25, 0, 7);
+          c.fill(); c.stroke();
+          // Soft sunlit highlight on upper-left edge of each stone
+          c.fillStyle = 'rgba(255,250,235,0.28)';
+          c.beginPath(); c.ellipse(x - 5, y - 5, rx * 0.52, ry * 0.42, -0.2, 0, 7); c.fill();
+        }
+      }
+      // Little tufts of grass tucked along edges & crevices
+      c.fillStyle = '#4e9c3c';
+      for (let i = 0; i < 65; i++) {
+        const side = i % 2 === 0 ? 1 : -1;
+        const x = side > 0 ? 40 + rnd() * 44 : S - 40 - rnd() * 44;
+        const y = rnd() * S;
+        c.beginPath(); c.ellipse(x, y, 8 + rnd() * 7, 4 + rnd() * 3, rnd() * 1.5, 0, 7); c.fill();
+      }
+      const tex = new THREE.CanvasTexture(cv);
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 7.5);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
     const GROUND_TEX = {
       meadow: makeGrassTexture('#53b856', '#72d864', '#3d9942', ['#ffffff', '#ffe5ec', '#fff3b0'], 11),
       field:  makeGrassTexture('#9dbd3f', '#c8cc52', '#70942e', ['#ffe066', '#ffd166', '#fff5cc'], 23),
       castle: makeGrassTexture('#445299', '#5d6dc4', '#323c75', ['#ff99dd', '#72f2ff', '#ffffff'], 37),
     };
+    const COBBLE_TEX = makeCobbleTexture();
 
     // ==================== GAME CONSTANTS ====================
     const PONIES = {
@@ -585,14 +649,16 @@
         ],
         // Clear center avenue straight to the Castle of Friendship!
         obstacles: [
-          { key: 'prop_cottage', x: -13, z: -10, s: 1.25, r: 2.9, hp: 160, debris: [0xf7d8b0, 0xff7aa0, 0x8d5532] },
-          { key: 'prop_cottage', x:  13, z: -10, s: 1.25, r: 2.9, hp: 160, debris: [0xf7d8b0, 0xff7aa0, 0x8d5532] },
-          { key: 'prop_tree_meadow', x: -14, z: 5, s: 1.25, r: 1.8, hp: 90, debris: [0x52c444, 0x80e052, 0x7c4b2a] },
-          { key: 'prop_tree_meadow', x:  14, z: 5, s: 1.25, r: 1.8, hp: 90, debris: [0x52c444, 0x80e052, 0x7c4b2a] },
+          { key: 'prop_cottage', x: -13, z: -10, s: 1.25, r: 2.9, hp: 160, debris: [0xf7d8b0, 0xe8b84b, 0x8d5532] },
+          { key: 'prop_cottage', x:  13, z: -10, s: 1.25, r: 2.9, hp: 160, debris: [0xf7d8b0, 0xe8b84b, 0x8d5532] },
+          { key: 'prop_tree_apple', x: -14, z: 5, s: 1.32, r: 1.8, hp: 90, debris: [0x52c444, 0xff3040, 0x7c4b2a] },
+          { key: 'prop_tree_apple', x:  14, z: 5, s: 1.32, r: 1.8, hp: 90, debris: [0x52c444, 0xff3040, 0x7c4b2a] },
           { key: 'prop_tree_meadow', x: -18, z: -20, s: 1.3, r: 1.8, hp: 90, debris: [0x52c444, 0x80e052, 0x7c4b2a] },
           { key: 'prop_tree_meadow', x:  18, z: -20, s: 1.3, r: 1.8, hp: 90, debris: [0x52c444, 0x80e052, 0x7c4b2a] },
-          { key: 'prop_fence', x: -7, z: 2, s: 1.2, r: 1.7, hp: 50, debris: [0xfff6e8, 0xe8d9c0] },
-          { key: 'prop_fence', x:  7, z: 2, s: 1.2, r: 1.7, hp: 50, debris: [0xfff6e8, 0xe8d9c0] },
+          { key: 'prop_fence', x: -7.2, z: 4.5, s: 1.25, r: 1.9, hp: 50, debris: [0x9e683a, 0x6b4222] },
+          { key: 'prop_fence', x:  7.2, z: 4.5, s: 1.25, r: 1.9, hp: 50, debris: [0x9e683a, 0x6b4222] },
+          { key: 'prop_fence', x: -7.2, z: 10.5, s: 1.25, r: 1.9, hp: 50, debris: [0x9e683a, 0x6b4222] },
+          { key: 'prop_fence', x:  7.2, z: 10.5, s: 1.25, r: 1.9, hp: 50, debris: [0x9e683a, 0x6b4222] },
         ],
         waves: [
           [
@@ -788,24 +854,46 @@
       return bytes.buffer;
     }
 
-    function enableShadows(obj) {
+    function enableShadows(obj, addOutline = true) {
+      const toOutline = [];
       obj.traverse((ch) => {
         if (ch.isMesh) {
           ch.castShadow = true;
           ch.receiveShadow = true;
-          if (ch.material && ch.material.name && ch.material.name.startsWith('ch_wing')) {
-            ch.material.color.setHex(0x16c8d8);
-            ch.material.emissive.setHex(0x0a6c7a);
-            ch.material.emissiveIntensity = 0.55;
-            ch.material.transparent = true;
-            ch.material.opacity = 0.88;
-            ch.material.depthWrite = true;
-            ch.material.side = THREE.DoubleSide;
-          } else if (ch.material && ch.material.transparent && ch.material.opacity < 0.99) {
-            ch.material.side = THREE.DoubleSide;
+          const m = ch.material;
+          if (m && m.name && m.name.startsWith('ch_wing')) {
+            m.color.setHex(0x16c8d8);
+            m.emissive.setHex(0x0a6c7a);
+            m.emissiveIntensity = 0.55;
+            m.transparent = true;
+            m.opacity = 0.88;
+            m.depthWrite = true;
+            m.side = THREE.DoubleSide;
+          } else if (m && m.transparent && m.opacity < 0.99) {
+            m.side = THREE.DoubleSide;
+          } else if (m && m.isMeshStandardMaterial && !(m.name && m.name.includes('aura'))) {
+            // Convert opaque meshes to rich storybook cel-shaded ToonMaterial!
+            const toon = new THREE.MeshToonMaterial({
+              name: m.name,
+              color: m.color ? m.color.clone() : new THREE.Color(0xffffff),
+              emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0x000000),
+              emissiveIntensity: m.emissiveIntensity || 0,
+              gradientMap: toonGrad,
+            });
+            ch.material = toon;
+            if (addOutline && ch.geometry && !ch.name.startsWith('EyeSpark') && !ch.name.startsWith('Nose') && !ch.name.startsWith('Lash') && !ch.name.startsWith('Smile')) {
+              toOutline.push(ch);
+            }
           }
         }
       });
+      // Thin dark storybook ink outline around characters, houses, fences, trees & wolves!
+      for (const ch of toOutline) {
+        const out = new THREE.Mesh(ch.geometry, outlineMat);
+        out.name = '_outline';
+        out.scale.setScalar(1.032);
+        ch.add(out);
+      }
     }
 
     function cloneModel(key, cloneMats = false) {
@@ -954,9 +1042,9 @@
     let time = 0, hurtFlash = 0, shake = 0;
 
     let pony = { x: 0, y: 0, z: 16, yaw: 0, speed: 0, gallop: 0, flying: false, flyTargetY: 0, wingEn: 100, boostT: 0, hp: 120, maxHp: 120, energy: 40, fireCd: 0, recoil: 0, invuln: 0, mesh: null, rig: null, spec: PONIES.twilight };
-    let monsters = [], badges = [], obstacles = [], boostRings = [], bolts = [], enemyBolts = [], pickups = [], debris = [], petals = [], rings = [], dmgPopups = [];
+    let monsters = [], badges = [], obstacles = [], boostRings = [], puddles = [], bolts = [], enemyBolts = [], pickups = [], debris = [], petals = [], rings = [], dmgPopups = [];
     let barEls = [];
-    let smokeAccum = 0, dustAccum = 0;
+    let smokeAccum = 0, dustAccum = 0, splashAccum = 0;
     let groundShadowMesh = null;
 
     // Shared small geometries for crisp performance
@@ -1124,7 +1212,18 @@
       if (pony.mesh) worldGrp.remove(pony.mesh);
       const m = cloneModel(`pony_${selectedPonyKey}`, true);
       m.scale.setScalar(1.08);
-      m.position.set(pony.x, 0, pony.z);
+      // Hide old rigid flank-glued blaster and attach the levitating Golden Magic Star-Pistol!
+      const oldBlaster = m.getObjectByName('Blaster');
+      if (oldBlaster) oldBlaster.visible = false;
+      if (MODEL_TEMPLATES.prop_magic_blaster) {
+        const floatGun = cloneModel('prop_magic_blaster', false);
+        floatGun.name = 'FloatBlaster';
+        floatGun.scale.setScalar(0.95);
+        floatGun.position.set(1.02, 1.38, -0.45);
+        m.add(floatGun);
+        pony.floatGun = floatGun;
+      } else pony.floatGun = null;
+      m.position.set(pony.x, pony.y, pony.z);
       m.rotation.y = -pony.yaw;
       worldGrp.add(m);
       pony.mesh = m;
@@ -1188,7 +1287,7 @@
       while (fxGrp.children.length) fxGrp.remove(fxGrp.children[0]);
       dmgPopups.forEach((d) => d.el.remove()); dmgPopups = [];
       barEls.forEach((b) => b.remove()); barEls = [];
-      monsters = []; badges = []; obstacles = []; boostRings = []; bolts = []; enemyBolts = []; pickups = []; debris = []; petals = []; rings = [];
+      monsters = []; badges = []; obstacles = []; boostRings = []; puddles = []; bolts = []; enemyBolts = []; pickups = []; debris = []; petals = []; rings = [];
 
       // Theme & Lighting
       skyMat.uniforms.uTop.value.setHex(st.skyTop);
@@ -1208,13 +1307,96 @@
         ground.receiveShadow = true;
         worldGrp.add(ground);
 
-        const pathMat = new THREE.MeshStandardMaterial({ color: st.pathCol, roughness: 0.88 });
-        for (let z = hs - 2; z >= -hs - 12; z -= 2.6) {
-          const px = Math.sin(z * 0.12) * 1.6;
-          const stone = new THREE.Mesh(new THREE.CylinderGeometry(2.1 + Math.sin(z) * 0.3, 2.3, 0.08, 12), pathMat);
-          stone.position.set(px, 0.02, z);
-          stone.receiveShadow = true;
-          worldGrp.add(stone);
+        // Winding Hand-Painted Cobblestone Road straight toward the Castle!
+        const roadLen = hs * 2 + 24;
+        const roadGeo = new THREE.PlaneGeometry(7.2, roadLen, 1, 24);
+        const rPos = roadGeo.attributes.position;
+        for (let i = 0; i < rPos.count; i++) {
+          const ly = rPos.getY(i);
+          rPos.setX(i, rPos.getX(i) + Math.sin(ly * 0.11) * 1.45);
+        }
+        roadGeo.computeVertexNormals();
+        const roadMat = new THREE.MeshStandardMaterial({ map: COBBLE_TEX, transparent: true, alphaTest: 0.12, roughness: 0.85, depthWrite: false });
+        const roadMesh = new THREE.Mesh(roadGeo, roadMat);
+        roadMesh.rotation.x = -Math.PI / 2;
+        roadMesh.position.set(0, 0.035, -5);
+        roadMesh.receiveShadow = true;
+        worldGrp.add(roadMesh);
+
+        // Mirror-like Reflective Sky Puddles on the cobblestones!
+        const pudMat = new THREE.MeshStandardMaterial({
+          color: st.night ? 0x6c88e8 : 0x9ce2ff,
+          emissive: st.night ? 0x3b4aa8 : 0x5ab8f0,
+          emissiveIntensity: 0.32,
+          roughness: 0.06, metalness: 0.45,
+          transparent: true, opacity: 0.78,
+        });
+        [
+          { x: -1.4, z: 12.5, rx: 1.9, rz: 1.25 },
+          { x:  1.6, z:  7.8, rx: 1.65, rz: 1.1 },
+          { x: -0.9, z:  2.5, rx: 1.5, rz: 1.0 },
+          { x:  1.2, z: -4.2, rx: 1.75, rz: 1.15 },
+          { x: -1.2, z: -11.0, rx: 1.5, rz: 1.0 },
+        ].forEach((pd) => {
+          const pm = new THREE.Mesh(new THREE.CircleGeometry(1, 20), pudMat);
+          pm.rotation.x = -Math.PI / 2;
+          pm.scale.set(pd.rx, pd.rz, 1);
+          pm.position.set(pd.x, 0.055, pd.z);
+          worldGrp.add(pm);
+          puddles.push(pd);
+        });
+
+        // Cute 3D White Daisy clusters lining the road & fences!
+        const daisyPet = new THREE.MeshBasicMaterial({ color: 0xffffff });
+        const daisyMid = new THREE.MeshBasicMaterial({ color: 0xffd93d });
+        const leafMat = new THREE.MeshBasicMaterial({ color: 0x3d9942 });
+        const dRnd = mulberry32(stageIdx * 101 + 7);
+        for (let i = 0; i < 36; i++) {
+          const side = i % 2 === 0 ? -1 : 1;
+          const dz = hs - 3 - i * 1.35;
+          const dx = side * (4.1 + dRnd() * 3.8);
+          const dg = new THREE.Group(); dg.position.set(dx, 0.02, dz);
+          const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.36, 5), leafMat);
+          tuft.position.y = 0.14; dg.add(tuft);
+          const fl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.04, 7), daisyPet);
+          fl.position.set(0.06, 0.34, 0); dg.add(fl);
+          const fc = new THREE.Mesh(new THREE.SphereGeometry(0.075, 6, 5), daisyMid);
+          fc.position.set(0.06, 0.37, 0); dg.add(fc);
+          worldGrp.add(dg);
+        }
+
+        // Stacked Golden Hay Bales beside cottages/barns (exact storybook detail!)
+        if (MODEL_TEMPLATES.prop_hay_bale) {
+          st.obstacles.filter((o) => o.key === 'prop_cottage' || o.key === 'prop_barn').forEach((o, i) => {
+            const hb = cloneModel('prop_hay_bale', false);
+            hb.scale.setScalar(1.05);
+            hb.rotation.y = i % 2 === 0 ? 0.35 : -0.35;
+            hb.position.set(o.x + (o.x < 0 ? 3.5 : -3.5), 0, o.z + 2.6);
+            worldGrp.add(hb);
+          });
+        }
+
+        // Lush Green Hilltop cradling the Friendship Castle!
+        if (stageIdx === 0 || stageIdx === 2) {
+          const chMat = new THREE.MeshToonMaterial({ color: st.night ? 0x3b2c6f : 0x52bd54, gradientMap: toonGrad });
+          const cHill = new THREE.Mesh(new THREE.SphereGeometry(18, 18, 12), chMat);
+          cHill.scale.set(1.65, 0.42, 1.0);
+          cHill.position.set(0, -1.6, -40);
+          worldGrp.add(cHill);
+        }
+
+        // Soft Warm Volumetric Diagonal Sunbeams (God Rays!) from upper-left sky!
+        if (!st.night) {
+          const rayMat = new THREE.MeshBasicMaterial({
+            color: st.ground === 'field' ? 0xffe4a0 : 0xfff8d4,
+            transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending,
+          });
+          for (let i = 0; i < 4; i++) {
+            const beam = new THREE.Mesh(new THREE.PlaneGeometry(5.5 + i * 1.4, 46), rayMat);
+            beam.position.set(-14 + i * 9, 16, -24 - i * 2);
+            beam.rotation.z = -0.38;
+            worldGrp.add(beam);
+          }
         }
 
         const hillMat = new THREE.MeshStandardMaterial({ color: st.night ? 0x2c1d5e : st.ground === 'field' ? 0x7c9c2c : 0x35963e, roughness: 0.96 });
@@ -1316,11 +1498,12 @@
       groundShadowMesh.position.y = 0.05;
       worldGrp.add(groundShadowMesh);
 
-      // Iconic Background Landmarks (unobstructed Friendship Castle!)
+      // Iconic Background Landmarks (Friendship Castle perched proudly atop the hilltop!)
       for (const l of st.landmarks) {
         const lm = cloneModel(l.key, false);
         lm.scale.setScalar(l.s);
-        lm.position.set(l.x, st.skyMode ? -2.0 : 0, l.z);
+        const ly = st.skyMode ? -2.0 : (l.key === 'prop_castle' ? 3.2 : 0);
+        lm.position.set(l.x, ly, l.z);
         worldGrp.add(lm);
       }
 
@@ -1328,6 +1511,7 @@
       for (const o of st.obstacles) {
         const m = cloneModel(o.key, true);
         m.scale.setScalar(o.s);
+        if (o.key === 'prop_fence') m.rotation.y = Math.PI / 2;
         m.position.set(o.x, 0, o.z);
         worldGrp.add(m);
         const rig = grabRig(m);
@@ -1340,18 +1524,23 @@
         });
       }
 
-      // 3D Element-of-Harmony Crystal Badges!
+      // 3D Element-of-Harmony Star Badges atop Mossy Stone Pedestals!
       st.badges.forEach((b, i) => {
+        const by = b.y !== undefined ? b.y : 1.55;
+        if (!st.skyMode && MODEL_TEMPLATES.prop_pedestal) {
+          const ped = cloneModel('prop_pedestal', false);
+          ped.scale.setScalar(1.05);
+          ped.position.set(b.x, 0, b.z);
+          worldGrp.add(ped);
+        }
         const bm = cloneModel('badge_crystal', true);
         bm.traverse((ch) => {
-          if (ch.isMesh && ch.name.startsWith('Gem')) {
-            ch.material.color.setHex(b.col);
-            ch.material.emissive.setHex(b.col);
-            ch.material.emissiveIntensity = 0.85;
+          if (ch.isMesh && (ch.name.startsWith('Gem') || ch.name.startsWith('Pt') || ch.name === 'Core')) {
+            if (ch.material && ch.material.color) ch.material.color.setHex(b.col);
+            if (ch.material && ch.material.emissive) { ch.material.emissive.setHex(b.col); ch.material.emissiveIntensity = 0.9; }
           }
         });
-        const by = b.y !== undefined ? b.y : 0.75;
-        bm.scale.setScalar(1.25);
+        bm.scale.setScalar(1.18);
         bm.position.set(b.x, by, b.z);
         worldGrp.add(bm);
         // Subtle shield bubble until all waves cleared
@@ -1641,11 +1830,30 @@
       const wf = Math.sin(time * wingSpd) * wingAmp;
       if (r.wingL) r.wingL.rotation.z =  wf + (airborne ? 0.22 : 0.08);
       if (r.wingR) r.wingR.rotation.z = -wf - (airborne ? 0.22 : 0.08);
+      // Levitating Golden Magic Star-Pistol bobbing & recoiling in golden magic aura!
+      if (pony.floatGun) {
+        pony.floatGun.position.y = 1.44 + Math.sin(time * 4.2) * 0.14;
+        pony.floatGun.position.z = -0.50 + pony.recoil * 0.35;
+        pony.floatGun.rotation.x = -pony.recoil * 0.55 + Math.sin(time * 2.5) * 0.05;
+        pony.floatGun.rotation.y = Math.sin(time * 1.8) * 0.08;
+      }
       // Blaster recoil
       if (r.blaster) r.blaster.position.z = pony.recoil * 0.42;
 
       // Blink when invulnerable after taking damage
       pony.mesh.visible = !(pony.invuln > 0 && Math.floor(time * 18) % 2 === 0);
+
+      // Puddle water splashes when galloping over cobblestones!
+      if (running && !airborne && state === 'playing' && puddles.length > 0) {
+        const inPuddle = puddles.some((pd) => Math.hypot((pony.x - pd.x) / pd.rx, (pony.z - pd.z) / pd.rz) < 1.15);
+        if (inPuddle) {
+          splashAccum += dt;
+          if (splashAccum > 0.065) {
+            splashAccum = 0;
+            spawnDebris(pony.x, 0.25, pony.z, [0xdff6ff, 0x8ad8ff, 0xffffff], 3, 4.2, 0.42, 16, 0.48, 'chunk');
+          }
+        }
+      }
 
       // Hoof dust trail on ground OR sparkling rainbow cloud trail in flight!
       if ((running || airborne) && state === 'playing') {

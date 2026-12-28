@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Пони-Магия 3D v6 — Настоящее 3D (Blender)</title>
+  <title>Пони-Магия 3D v7 — Полёт на крыльях и Радужная гонка</title>
   <script src="vendor/three.min.js"></script>
   <script src="vendor/GLTFLoader.js"></script>
   <script src="models_bundle.js"></script>
@@ -78,6 +78,32 @@
     .bar-fill { height: 100%; border-radius: 99px; transition: width 0.14s ease-out; }
     .bar-hp { background: linear-gradient(90deg, #ff477e, #ff99b8); }
     .bar-en { background: linear-gradient(90deg, #38e4ff, #c084ff); }
+    .bar-fly { background: linear-gradient(90deg, #ffe066, #ff85d0, #72f2ff); }
+
+    .fly-btn {
+      background: linear-gradient(90deg, rgba(255,110,199,0.82), rgba(103,240,255,0.82));
+      border: 1.5px solid rgba(255,255,255,0.85); color: #fff;
+      font-weight: 900; font-size: 13px; border-radius: 13px; padding: 6px 12px;
+      cursor: pointer; display: flex; align-items: center; gap: 6px;
+      box-shadow: 0 4px 16px rgba(103,240,255,0.35); transition: transform 0.1s, filter 0.15s;
+    }
+    .fly-btn:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .fly-btn.active {
+      background: linear-gradient(90deg, #ffe066, #ff6ec7);
+      box-shadow: 0 0 20px rgba(255,224,102,0.7);
+    }
+
+    .stage-row { display: flex; justify-content: center; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+    .stage-btn {
+      background: rgba(255,255,255,0.09); border: 2px solid rgba(255,255,255,0.22);
+      color: #fff; font-weight: 800; font-size: 12.8px; padding: 6px 14px;
+      border-radius: 99px; cursor: pointer; transition: all 0.14s;
+    }
+    .stage-btn:hover { background: rgba(255,255,255,0.17); }
+    .stage-btn.selected {
+      border-color: var(--cyan); background: linear-gradient(90deg, rgba(56,228,255,0.45), rgba(155,92,255,0.45));
+      box-shadow: 0 0 16px rgba(103,240,255,0.35);
+    }
 
     .icon-btn {
       background: var(--panel); border: 1.5px solid var(--border);
@@ -217,6 +243,7 @@
       <div class="pill phase" id="phase-text">⚔️ Волна 1/2 • 0 / 18</div>
       <div class="pill" style="color: var(--gold);" id="badge-pill">💎 0 / 4</div>
       <div class="pill" id="diff-pill" style="color: #ffb3e6;">Обычная</div>
+      <button id="music-btn" class="icon-btn" title="Музыка">🎵</button>
       <button id="sound-btn" class="icon-btn" title="Звук">🔊</button>
       <button id="pause-btn" class="icon-btn" title="Пауза">⏸️</button>
     </div>
@@ -231,6 +258,11 @@
         <div class="bar-wrap"><div id="en-fill" class="bar-fill bar-en" style="width: 40%;"></div></div>
         <span id="en-text">40%</span>
       </div>
+      <div class="pill">
+        <span>🪶</span>
+        <div class="bar-wrap" style="width:74px;"><div id="fly-fill" class="bar-fill bar-fly" style="width: 100%;"></div></div>
+      </div>
+      <button id="fly-btn" class="fly-btn" title="Взлёт / Посадка (E)">🪶 ВЗЛЁТ (E)</button>
       <div class="pill" style="color: var(--cyan);">★ <span id="score-text">0</span></div>
       <div class="pill" id="combo-pill" style="color: #ffe066; display:none;">×2</div>
     </div>
@@ -244,16 +276,16 @@
   </div>
 
   <div id="hint">
-    Стрелки ↑↓ — бег • Стрелки ←→ — поворот • Пробел / клик — огонь • Shift — турбо • R — радужная волна
+    ↑↓ бег • ←→ поворот • E взлёт / посадка • Q спуск • Пробел/клик огонь • Shift турбо • R радуга
   </div>
 
   <!-- Start Screen -->
   <div id="start-screen" class="overlay">
     <div class="card">
-      <h1>Пони-Магия 3D <span style="font-size:0.52em;vertical-align:super;opacity:0.95;">v6</span></h1>
+      <h1>Пони-Магия 3D <span style="font-size:0.52em;vertical-align:super;opacity:0.95;">v7</span></h1>
       <p class="subtitle">
-        <b>Настоящее 3D из Blender!</b> Живые анимированные пони (бегают ноги, машут крылья и хвост),
-        больше монстров волнами и <b>разрушаемые домики и деревья</b>!
+        <b>Полёт на крыльях</b>, радужные кольца и <b>новый этап «Радужная гонка в облаках»</b>!
+        Живые 3D-пони из Blender, разрушаемые домики и волны монстров.
       </p>
 
       <div class="pony-picker">
@@ -280,6 +312,13 @@
         <button class="diff-btn" data-diff="hard">🔥 Сложная</button>
       </div>
 
+      <div class="stage-row">
+        <button class="stage-btn selected" data-stage="0">1. Луга</button>
+        <button class="stage-btn" data-stage="1">2. Поля</button>
+        <button class="stage-btn" data-stage="2">3. Замок</button>
+        <button class="stage-btn" data-stage="3">4. 🌈 Радужная гонка</button>
+      </div>
+
       <button id="start-btn" class="primary-btn" disabled>Загрузка 3D…</button>
     </div>
   </div>
@@ -304,15 +343,43 @@
   (() => {
     'use strict';
 
-    // ==================== AUDIO ====================
+    // ==================== AUDIO & GENTLE MUSIC BOX ====================
     let soundOn = true;
+    let musicOn = true;
     let audioCtx = null;
+    let musicTimer = null;
+    let musicStep = 0;
+    const STAGE_MELODIES = [
+      [523, 659, 784, 659, 880, 784, 659, 587], // Meadow (cheerful C major)
+      [587, 740, 880, 740, 988, 880, 740, 659], // Apple fields (sunny D major)
+      [440, 523, 659, 784, 659, 587, 523, 494], // Castle (mystical A minor)
+      [523, 659, 784, 1046, 880, 1046, 1175, 1046], // Cloud race (soaring bright!)
+    ];
     function ensureAudio() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC) audioCtx = new AC();
       }
       if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+      startMusicLoop();
+    }
+    function startMusicLoop() {
+      if (musicTimer) return;
+      musicTimer = setInterval(() => {
+        if (!musicOn || !audioCtx || audioCtx.state !== 'running' || state !== 'playing') return;
+        const notes = STAGE_MELODIES[stageIdx] || STAGE_MELODIES[0];
+        const f = notes[musicStep % notes.length];
+        musicStep++;
+        const t = audioCtx.currentTime;
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(f, t);
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.linearRampToValueAtTime(0.022, t + 0.03);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.34);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(t); o.stop(t + 0.36);
+      }, 360);
     }
     function tone(f1, f2, dur, type = 'triangle', vol = 0.055, delay = 0) {
       if (!soundOn || !audioCtx) return;
@@ -344,6 +411,9 @@
       hurt: () => tone(160, 56, 0.22, 'sawtooth', 0.08),
       telegraph: () => tone(420, 640, 0.11, 'sine', 0.045),
       win: () => [523, 659, 784, 1046, 1318].forEach((n, i) => tone(n, n * 1.04, 0.28, 'triangle', 0.07, i * 0.08)),
+      takeoff: () => { tone(360, 760, 0.22, 'sine', 0.065); tone(540, 1080, 0.18, 'triangle', 0.045, 0.05); },
+      stomp: () => { tone(190, 55, 0.24, 'sawtooth', 0.075); tone(320, 120, 0.14, 'triangle', 0.05); },
+      ring: () => [659, 784, 1046, 1318].forEach((n, i) => tone(n, n * 1.05, 0.18, 'sine', 0.07, i * 0.045)),
     };
 
     // ==================== UI ====================
@@ -361,8 +431,11 @@
       hpText: document.getElementById('hp-text'),
       enFill: document.getElementById('en-fill'),
       enText: document.getElementById('en-text'),
+      flyFill: document.getElementById('fly-fill'),
+      flyBtn: document.getElementById('fly-btn'),
       scoreText: document.getElementById('score-text'),
       comboPill: document.getElementById('combo-pill'),
+      musicBtn: document.getElementById('music-btn'),
       soundBtn: document.getElementById('sound-btn'),
       pauseBtn: document.getElementById('pause-btn'),
       banner: document.getElementById('banner'),
@@ -645,6 +718,62 @@
           { x:  16, z: -19, col: 0xff9f45 },
         ],
       },
+      {
+        name: 'Этап 4: Радужная гонка в облаках',
+        halfSize: 30,
+        skyMode: true,
+        ground: 'meadow', pathCol: 0xefe0be, skyTop: 0x1a78e8, skyBot: 0xffd6ec,
+        fogCol: 0xcbe8ff, fogNear: 68, fogFar: 165,
+        hemiTop: 0xffffff, hemiBot: 0xffc8f0, sunCol: 0xfff5d4, sunInt: 1.22,
+        treeKey: 'prop_tree_crystal', petalCol: 0xffe066, night: false,
+        landmarks: [
+          { key: 'prop_castle', x: 0, z: -42, s: 2.15 },
+        ],
+        obstacles: [],
+        islands: [
+          { x:  0,   y: -0.5, z:  20, s: 1.3 },
+          { x: -18,  y:  1.8, z:   6, s: 1.15, prop: 'prop_tree_meadow' },
+          { x:  18,  y:  2.2, z:   5, s: 1.15, prop: 'prop_tree_apple' },
+          { x: -16,  y:  4.0, z: -15, s: 1.2,  prop: 'prop_cottage' },
+          { x:  16,  y:  3.6, z: -16, s: 1.2,  prop: 'prop_tree_crystal' },
+          { x:  0,   y:  1.2, z:  -6, s: 1.05, prop: 'prop_tree_crystal' },
+        ],
+        rings: [
+          { x:  0,  y: 4.5, z:  10, ry: 0 },
+          { x: -13, y: 5.5, z:  -2, ry: 0.65 },
+          { x:  13, y: 5.5, z:  -2, ry: -0.65 },
+          { x: -11, y: 7.0, z: -18, ry: 0.5 },
+          { x:  11, y: 7.0, z: -18, ry: -0.5 },
+          { x:  0,  y: 8.0, z: -26, ry: 0 },
+        ],
+        waves: [
+          [
+            { type: 'changeling', x: -12, z:  4, y: 4.2 }, { type: 'changeling', x: 12, z:  4, y: 4.2 },
+            { type: 'changeling', x:  -6, z: -8, y: 5.2 }, { type: 'changeling', x:  6, z: -8, y: 5.2 },
+            { type: 'changeling', x: -18, z: -12, y: 6.0 }, { type: 'changeling', x: 18, z: -12, y: 6.0 },
+            { type: 'slime', x: -8, z:  2, y: 3.4 }, { type: 'slime', x: 8, z: 2, y: 3.4 },
+            { type: 'slime', x: -16, z: -4, y: 4.5 }, { type: 'slime', x: 16, z: -4, y: 4.5 },
+            { type: 'slime', x:  0, z: -14, y: 5.0 }, { type: 'slime', x: 0, z: -2, y: 3.8 },
+          ],
+          [
+            { type: 'changeling', x: -15, z:  0, y: 4.8 }, { type: 'changeling', x: 15, z:  0, y: 4.8 },
+            { type: 'changeling', x: -10, z: -16, y: 6.2 }, { type: 'changeling', x: 10, z: -16, y: 6.2 },
+            { type: 'changeling', x: -20, z: -10, y: 5.5 }, { type: 'changeling', x: 20, z: -10, y: 5.5 },
+            { type: 'slime', x: -5, z: -6, y: 4.2 }, { type: 'slime', x: 5, z: -6, y: 4.2 },
+            { type: 'slime', x: -12, z: -22, y: 6.8 }, { type: 'slime', x: 12, z: -22, y: 6.8 },
+            { type: 'slime', x: 0, z: -10, y: 5.2 },
+            { type: 'boss', x: 0, z: -22, y: 5.5 },
+          ],
+        ],
+        badges: [
+          { x: -18, z:   6, y: 3.2, col: 0xffd94a },
+          { x:  18, z:   5, y: 3.6, col: 0xff6ec7 },
+          { x: -16, z: -15, y: 5.4, col: 0x4ef0ff },
+          { x:  16, z: -16, y: 5.0, col: 0x7eff5c },
+          { x:   0, z:  -6, y: 2.8, col: 0xc07dff },
+          { x:   0, z: -26, y: 7.4, col: 0xff9f45 },
+        ],
+      },
     ];
 
     // ==================== GLB LOADER (OFFLINE BASE64!) ====================
@@ -816,6 +945,7 @@
     // ==================== STATE ====================
     let selectedPonyKey = 'twilight';
     let selectedDiffKey = 'normal';
+    let selectedStageIdx = 0;
     let state = 'menu';
     let stageIdx = 0, waveIdx = 0, phase = 'combat';
     let stageKills = 0, stageTotalMonsters = 0;
@@ -823,10 +953,11 @@
     let combo = 0, comboTimer = 0;
     let time = 0, hurtFlash = 0, shake = 0;
 
-    let pony = { x: 0, z: 16, yaw: 0, speed: 0, gallop: 0, hp: 120, maxHp: 120, energy: 40, fireCd: 0, recoil: 0, invuln: 0, mesh: null, rig: null, spec: PONIES.twilight };
-    let monsters = [], badges = [], obstacles = [], bolts = [], enemyBolts = [], pickups = [], debris = [], petals = [], rings = [], dmgPopups = [];
+    let pony = { x: 0, y: 0, z: 16, yaw: 0, speed: 0, gallop: 0, flying: false, flyTargetY: 0, wingEn: 100, boostT: 0, hp: 120, maxHp: 120, energy: 40, fireCd: 0, recoil: 0, invuln: 0, mesh: null, rig: null, spec: PONIES.twilight };
+    let monsters = [], badges = [], obstacles = [], boostRings = [], bolts = [], enemyBolts = [], pickups = [], debris = [], petals = [], rings = [], dmgPopups = [];
     let barEls = [];
     let smokeAccum = 0, dustAccum = 0;
+    let groundShadowMesh = null;
 
     // Shared small geometries for crisp performance
     const geoBolt = new THREE.SphereGeometry(0.32, 10, 8);
@@ -836,18 +967,43 @@
     const geoPetal = new THREE.PlaneGeometry(0.32, 0.22);
     const geoPickup = new THREE.OctahedronGeometry(0.52, 0);
 
+    function toggleFlight() {
+      if (state !== 'playing') return;
+      const st = STAGES[stageIdx];
+      if (st.skyMode) { pony.flying = true; pony.flyTargetY = Math.min(11, pony.flyTargetY + 2.0); sfx.takeoff(); return; }
+      if (!pony.flying) {
+        if (pony.wingEn < 18) return;
+        pony.flying = true;
+        pony.flyTargetY = 4.6;
+        sfx.takeoff();
+        spawnRing(pony.x, pony.z, 0x72f2ff, 3.2, 0.36);
+        spawnDebris(pony.x, 0.4, pony.z, [0xffffff, 0xff99dd, 0x72f2ff], 8, 4.5, 0.6, 5, 0.65, 'puff');
+      } else {
+        pony.flying = false;
+        pony.flyTargetY = 0;
+      }
+      updateFlyBtn();
+    }
+    function updateFlyBtn() {
+      if (!ui.flyBtn) return;
+      if (pony.flying) { ui.flyBtn.classList.add('active'); ui.flyBtn.textContent = STAGES[stageIdx].skyMode ? '🪶 ВЫШЕ (E)' : '🪂 СЕСТЬ (E)'; }
+      else { ui.flyBtn.classList.remove('active'); ui.flyBtn.textContent = '🪶 ВЗЛЁТ (E)'; }
+    }
+
     // ==================== INPUT ====================
     const keys = {}; let mouseFire = false;
     window.addEventListener('keydown', (e) => {
       const k = e.key.toLowerCase();
       if (['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k)) e.preventDefault();
+      if (!keys[k] && (k === 'e' || k === 'у')) { ensureAudio(); toggleFlight(); }
       keys[k] = true;
-      if (k === 'r') trySuper();
+      if (k === 'r' || k === 'к') trySuper();
       if (k === 'p' || k === 'escape') ui.pauseBtn.click();
     });
     window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
     canvas.addEventListener('mousedown', (e) => { if (e.button === 0 && state === 'playing') { ensureAudio(); mouseFire = true; } });
     window.addEventListener('mouseup', () => { mouseFire = false; });
+    ui.flyBtn.addEventListener('click', () => { ensureAudio(); toggleFlight(); });
 
     document.querySelectorAll('.pony-card').forEach((card) => {
       card.addEventListener('click', () => {
@@ -865,6 +1021,15 @@
         selectedDiffKey = btn.dataset.diff;
       });
     });
+    document.querySelectorAll('.stage-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.stage-btn').forEach((b) => b.classList.remove('selected'));
+        btn.classList.add('selected');
+        selectedStageIdx = parseInt(btn.dataset.stage, 10) || 0;
+        if (state === 'menu' && Object.keys(MODEL_TEMPLATES).length >= 15) loadStage(selectedStageIdx, true);
+      });
+    });
+    ui.musicBtn.addEventListener('click', () => { musicOn = !musicOn; ui.musicBtn.textContent = musicOn ? '🎵' : '🔕'; });
     ui.soundBtn.addEventListener('click', () => { soundOn = !soundOn; ui.soundBtn.textContent = soundOn ? '🔊' : '🔇'; });
     ui.pauseBtn.addEventListener('click', () => {
       if (state === 'playing') { state = 'paused'; showEnd('Пауза', 'Передохни и продолжай приключение!', 'ПРОДОЛЖИТЬ', '⭐'); }
@@ -874,7 +1039,7 @@
       if (ui.startBtn.disabled) return;
       ensureAudio(); score = 0; totalKills = 0; totalBadges = 0; totalPropsBroken = 0;
       ui.startScreen.classList.add('hidden');
-      loadStage(0);
+      loadStage(selectedStageIdx);
     });
     ui.endBtn.addEventListener('click', () => {
       ensureAudio(); ui.endScreen.classList.add('hidden');
@@ -970,14 +1135,15 @@
       const mesh = cloneModel(`enemy_${spec.type}`, true);
       const sc = spec.type === 'boss' ? 1.45 : spec.type === 'wolf' ? 1.15 : spec.type === 'changeling' ? 1.10 : 0.78;
       mesh.scale.setScalar(sc);
-      mesh.position.set(spec.x, 0, spec.z);
+      const baseY = spec.y !== undefined ? spec.y : (spec.type === 'changeling' ? 0.65 : 0);
+      mesh.position.set(spec.x, baseY, spec.z);
       worldGrp.add(mesh);
 
       const baseHp = spec.type === 'boss' ? 560 : spec.type === 'wolf' ? 115 : spec.type === 'changeling' ? 74 : 52;
       const baseSpd = spec.type === 'boss' ? 4.0 : spec.type === 'wolf' ? 4.9 : spec.type === 'changeling' ? 4.2 : 3.9;
       const hp = Math.round(baseHp * diff.hpMul);
       const obj = {
-        type: spec.type, x: spec.x, z: spec.z, y: spec.type === 'changeling' ? 0.65 : 0,
+        type: spec.type, x: spec.x, z: spec.z, y: baseY, baseY, aerial: spec.y !== undefined,
         r: spec.type === 'boss' ? 2.0 : spec.type === 'wolf' ? 1.25 : spec.type === 'changeling' ? 1.05 : 0.80,
         baseScale: sc,
         hp, maxHp: hp, spd: baseSpd * diff.spdMul,
@@ -1022,7 +1188,7 @@
       while (fxGrp.children.length) fxGrp.remove(fxGrp.children[0]);
       dmgPopups.forEach((d) => d.el.remove()); dmgPopups = [];
       barEls.forEach((b) => b.remove()); barEls = [];
-      monsters = []; badges = []; obstacles = []; bolts = []; enemyBolts = []; pickups = []; debris = []; petals = []; rings = [];
+      monsters = []; badges = []; obstacles = []; boostRings = []; bolts = []; enemyBolts = []; pickups = []; debris = []; petals = []; rings = [];
 
       // Theme & Lighting
       skyMat.uniforms.uTop.value.setHex(st.skyTop);
@@ -1032,57 +1198,130 @@
       sunLight.color.setHex(st.sunCol); sunLight.intensity = st.sunInt;
       cloudMat.color.setHex(st.night ? 0xa38ed8 : 0xffffff);
 
-      // Ground plane with seamless painterly grass texture!
       const hs = st.halfSize;
-      const gMat = new THREE.MeshStandardMaterial({ map: GROUND_TEX[st.ground], roughness: 0.92, metalness: 0.0 });
-      const ground = new THREE.Mesh(new THREE.PlaneGeometry(hs * 5.2, hs * 5.2), gMat);
-      ground.rotation.x = -Math.PI / 2;
-      ground.receiveShadow = true;
-      worldGrp.add(ground);
 
-      // Winding storybook center cobblestone path to the Castle/Barn!
-      const pathMat = new THREE.MeshStandardMaterial({ color: st.pathCol, roughness: 0.88 });
-      for (let z = hs - 2; z >= -hs - 12; z -= 2.6) {
-        const px = Math.sin(z * 0.12) * 1.6;
-        const stone = new THREE.Mesh(new THREE.CylinderGeometry(2.1 + Math.sin(z) * 0.3, 2.3, 0.08, 12), pathMat);
-        stone.position.set(px, 0.02, z);
-        stone.receiveShadow = true;
-        worldGrp.add(stone);
+      // Ground plane OR Sky Sea of Fluffy Clouds!
+      if (!st.skyMode) {
+        const gMat = new THREE.MeshStandardMaterial({ map: GROUND_TEX[st.ground], roughness: 0.92, metalness: 0.0 });
+        const ground = new THREE.Mesh(new THREE.PlaneGeometry(hs * 5.2, hs * 5.2), gMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        worldGrp.add(ground);
+
+        const pathMat = new THREE.MeshStandardMaterial({ color: st.pathCol, roughness: 0.88 });
+        for (let z = hs - 2; z >= -hs - 12; z -= 2.6) {
+          const px = Math.sin(z * 0.12) * 1.6;
+          const stone = new THREE.Mesh(new THREE.CylinderGeometry(2.1 + Math.sin(z) * 0.3, 2.3, 0.08, 12), pathMat);
+          stone.position.set(px, 0.02, z);
+          stone.receiveShadow = true;
+          worldGrp.add(stone);
+        }
+
+        const hillMat = new THREE.MeshStandardMaterial({ color: st.night ? 0x2c1d5e : st.ground === 'field' ? 0x7c9c2c : 0x35963e, roughness: 0.96 });
+        for (let i = 0; i < 16; i++) {
+          const a = (i / 16) * Math.PI * 2;
+          const dist = hs + 38 + (i % 3) * 10;
+          const r = 15 + (i % 4) * 4;
+          const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), hillMat);
+          hill.scale.set(1.5, 0.44 + (i % 2) * 0.14, 1.1);
+          hill.position.set(Math.cos(a) * dist, -4.5, Math.sin(a) * dist);
+          worldGrp.add(hill);
+        }
+
+        const ringD = hs + 4.5;
+        for (let i = -ringD; i <= ringD; i += 8.2) {
+          const pts = [[i, ringD + 1.5], [-ringD - 1, i], [ringD + 1, i]];
+          if (Math.abs(i) > 10) pts.push([i, -ringD - 1.5]);
+          for (const [tx, tz] of pts) {
+            const tr = cloneModel(st.treeKey, false);
+            const ts = 1.25 + Math.abs(Math.sin(tx + tz)) * 0.35;
+            tr.scale.setScalar(ts);
+            tr.rotation.y = (tx * 0.7 + tz * 0.5) % 6.28;
+            tr.position.set(tx, 0, tz);
+            worldGrp.add(tr);
+          }
+        }
+      } else {
+        // STAGE 4: Sky Cloud Sea + Giant 7-color Rainbow Arch + Floating Cloud Islands + Boost Rings!
+        const cloudSeaMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffeef8, emissiveIntensity: 0.22, roughness: 0.9 });
+        for (let i = 0; i < 42; i++) {
+          const cm = new THREE.Mesh(new THREE.SphereGeometry(6 + (i % 5) * 2.5, 10, 8), cloudSeaMat);
+          cm.scale.set(1.7, 0.45, 1.3);
+          cm.position.set((Math.random() - 0.5) * 140, -10 - (i % 3) * 3, (Math.random() - 0.5) * 140);
+          worldGrp.add(cm);
+        }
+        // Giant 7-color Rainbow Arch across the horizon!
+        const rCols = [0xff3b5c, 0xff8c24, 0xffe033, 0x42de62, 0x2be4ff, 0x4c78ff, 0xb85cff];
+        const archGrp = new THREE.Group();
+        rCols.forEach((col, i) => {
+          const t = new THREE.Mesh(
+            new THREE.TorusGeometry(32 - i * 1.15, 0.62, 10, 48, Math.PI),
+            new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 })
+          );
+          archGrp.add(t);
+        });
+        archGrp.position.set(0, -1, -34);
+        worldGrp.add(archGrp);
+
+        // Floating pastel Cloud Islands!
+        const islGrass = new THREE.MeshStandardMaterial({ color: 0x56d864, roughness: 0.78 });
+        const islRock  = new THREE.MeshStandardMaterial({ color: 0xb8a4d8, roughness: 0.85 });
+        const islCloud = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff5ff, emissiveIntensity: 0.16, roughness: 0.85 });
+        for (const isl of (st.islands || [])) {
+          const ig = new THREE.Group();
+          ig.position.set(isl.x, isl.y, isl.z);
+          ig.scale.setScalar(isl.s || 1);
+          const top = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.1, 0.85, 16), islGrass);
+          top.position.y = -0.42; top.receiveShadow = true; ig.add(top);
+          const bot = new THREE.Mesh(new THREE.ConeGeometry(4.0, 4.2, 12), islRock);
+          bot.rotation.x = Math.PI; bot.position.y = -2.8; ig.add(bot);
+          for (let p = 0; p < 8; p++) {
+            const a = (p / 8) * Math.PI * 2;
+            const pf = new THREE.Mesh(new THREE.SphereGeometry(1.75, 10, 8), islCloud);
+            pf.scale.set(1.2, 0.65, 1.1);
+            pf.position.set(Math.cos(a) * 3.8, -0.75, Math.sin(a) * 3.8);
+            ig.add(pf);
+          }
+          if (isl.prop) {
+            const pr = cloneModel(isl.prop, false);
+            pr.scale.setScalar(isl.prop === 'prop_cottage' ? 1.05 : 1.0);
+            ig.add(pr);
+          }
+          worldGrp.add(ig);
+        }
+
+        // Spinning 7-color Rainbow Boost Rings!
+        for (const rg of (st.rings || [])) {
+          const rGrp = new THREE.Group();
+          rGrp.position.set(rg.x, rg.y, rg.z);
+          rGrp.rotation.y = rg.ry || 0;
+          rCols.forEach((col, idx) => {
+            const tm = new THREE.Mesh(
+              new THREE.TorusGeometry(2.7 - idx * 0.12, 0.11, 8, 28),
+              new THREE.MeshBasicMaterial({ color: col })
+            );
+            rGrp.add(tm);
+          });
+          worldGrp.add(rGrp);
+          boostRings.push({ x: rg.x, y: rg.y, z: rg.z, mesh: rGrp, cd: 0 });
+        }
       }
 
-      // Rolling background pastel hills surrounding the arena (kept clear of border tree trunks!)
-      const hillMat = new THREE.MeshStandardMaterial({ color: st.night ? 0x2c1d5e : st.ground === 'field' ? 0x7c9c2c : 0x35963e, roughness: 0.96 });
-      for (let i = 0; i < 16; i++) {
-        const a = (i / 16) * Math.PI * 2;
-        const dist = hs + 38 + (i % 3) * 10;
-        const r = 15 + (i % 4) * 4;
-        const hill = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), hillMat);
-        hill.scale.set(1.5, 0.44 + (i % 2) * 0.14, 1.1);
-        hill.position.set(Math.cos(a) * dist, -4.5, Math.sin(a) * dist);
-        worldGrp.add(hill);
-      }
+      // Soft ground projection shadow under pony (so kids always see where they are when flying!)
+      groundShadowMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(1.15, 20),
+        new THREE.MeshBasicMaterial({ color: 0x160a30, transparent: true, opacity: st.skyMode ? 0.0 : 0.34, depthWrite: false })
+      );
+      groundShadowMesh.rotation.x = -Math.PI / 2;
+      groundShadowMesh.position.y = 0.05;
+      worldGrp.add(groundShadowMesh);
 
       // Iconic Background Landmarks (unobstructed Friendship Castle!)
       for (const l of st.landmarks) {
         const lm = cloneModel(l.key, false);
         lm.scale.setScalar(l.s);
-        lm.position.set(l.x, 0, l.z);
+        lm.position.set(l.x, st.skyMode ? -2.0 : 0, l.z);
         worldGrp.add(lm);
-      }
-
-      // Scenic border trees ring
-      const ringD = hs + 4.5;
-      for (let i = -ringD; i <= ringD; i += 8.2) {
-        const pts = [[i, ringD + 1.5], [-ringD - 1, i], [ringD + 1, i]];
-        if (Math.abs(i) > 10) pts.push([i, -ringD - 1.5]);
-        for (const [tx, tz] of pts) {
-          const tr = cloneModel(st.treeKey, false);
-          const ts = 1.25 + Math.abs(Math.sin(tx + tz)) * 0.35;
-          tr.scale.setScalar(ts);
-          tr.rotation.y = (tx * 0.7 + tz * 0.5) % 6.28;
-          tr.position.set(tx, 0, tz);
-          worldGrp.add(tr);
-        }
       }
 
       // Destructible Houses, Barns, Trees & Picket Fences!
@@ -1111,24 +1350,25 @@
             ch.material.emissiveIntensity = 0.85;
           }
         });
+        const by = b.y !== undefined ? b.y : 0.75;
         bm.scale.setScalar(1.25);
-        bm.position.set(b.x, 0.75, b.z);
+        bm.position.set(b.x, by, b.z);
         worldGrp.add(bm);
         // Subtle shield bubble until all waves cleared
         const shield = new THREE.Mesh(
           new THREE.SphereGeometry(1.45, 16, 12),
           new THREE.MeshStandardMaterial({ color: 0xff80d0, transparent: true, opacity: 0.24, emissive: 0xff50b8, emissiveIntensity: 0.4, roughness: 0.1 })
         );
-        shield.position.set(b.x, 1.35, b.z);
+        shield.position.set(b.x, by + 0.6, b.z);
         worldGrp.add(shield);
         // Tall vertical light beam (visible when unlocked!)
         const beam = new THREE.Mesh(
           new THREE.CylinderGeometry(0.45, 1.15, 18, 12, 1, true),
           new THREE.MeshBasicMaterial({ color: b.col, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false })
         );
-        beam.position.set(b.x, 9, b.z); beam.visible = false;
+        beam.position.set(b.x, by + 8.2, b.z); beam.visible = false;
         worldGrp.add(beam);
-        badges.push({ x: b.x, z: b.z, col: b.col, mesh: bm, shield, beam, collected: false, pulse: i * 1.1 });
+        badges.push({ x: b.x, y: by, z: b.z, col: b.col, mesh: bm, shield, beam, collected: false, pulse: i * 1.1 });
       });
 
       // Drifting blossom petals / autumn leaves / stardust!
@@ -1140,18 +1380,24 @@
         petals.push({ mesh: pm, spd: 0.9 + Math.random() * 1.6, phase: Math.random() * 6.28 });
       }
 
-      // Hero Pony
-      pony.x = 0; pony.z = hs - 7.5; pony.yaw = 0; pony.speed = 0; pony.gallop = 0;
+      // Hero Pony (auto-flying on Stage 4 Cloud Race!)
+      pony.x = 0; pony.z = st.skyMode ? 20 : hs - 7.5; pony.yaw = 0; pony.speed = 0; pony.gallop = 0;
+      pony.flying = !!st.skyMode; pony.flyTargetY = st.skyMode ? 3.8 : 0; pony.y = pony.flyTargetY;
+      pony.wingEn = 100; pony.boostT = 0;
       pony.hp = spec.maxHp; pony.maxHp = spec.maxHp; pony.energy = 40; pony.fireCd = 0; pony.recoil = 0; pony.invuln = 0;
       pony.spec = spec;
       spawnHeroMesh();
+      if (pony.mesh) pony.mesh.position.y = pony.y;
+      updateFlyBtn();
 
       // Spawn Wave 1!
       spawnWave(0);
       updateHUD();
       if (!menuPreview) {
         state = 'playing';
-        showBanner(`${st.name} — Победи ${stageTotalMonsters} монстров! (Волна 1/${st.waves.length})`, 3.0);
+        showBanner(st.skyMode
+          ? `${st.name} — Летай сквозь радужные кольца! (E/Q высота)`
+          : `${st.name} — Победи ${stageTotalMonsters} монстров! (E — взлёт!)`, 3.4);
       }
     }
 
@@ -1178,7 +1424,13 @@
       setGroupFlash(o.mesh, true, 0xffaa66);
       sfx.crack();
       spawnDebris(hitX, 1.8, hitZ, o.debris, 5, 5.8, 0.85, 19, 0.85, 'chunk');
-      spawnDebris(hitX, 2.0, hitZ, [0xe6e0dc], 3, 2.5, 1.1, -1.5, 0.9, 'puff');
+      // Knock juicy healing apples off Apple Trees!
+      if (o.key === 'prop_tree_apple' && Math.random() < 0.38) {
+        const ax = o.x + (Math.random() - 0.5) * 3.0;
+        const az = o.z + (Math.random() - 0.5) * 3.0;
+        spawnPickup(ax, az, 'hp');
+        spawnDmgPopup(ax, 2.2, az, '🍎 +ЯБЛОКО!', '#ff5964', 0.9);
+      }
 
       const ratio = o.hp / o.maxHp;
       if (ratio <= 0.68 && o.stage < 1) {
@@ -1255,12 +1507,23 @@
       const sz = pony.z + fz * 1.1 + Math.sin(pony.yaw) * 0.45;
 
       const makeBolt = (ang, colHex, spd, dmg, r, splash) => {
-        const mat = new THREE.MeshBasicMaterial({ color: colHex });
-        const bm = new THREE.Mesh(geoBolt, mat);
-        bm.scale.setScalar(r / 0.32);
-        bm.position.set(sx, 1.32, sz);
-        fxGrp.add(bm);
-        bolts.push({ x: sx, y: 1.32, z: sz, vx: Math.sin(ang) * spd, vz: -Math.cos(ang) * spd, col: colHex, dmg, life: 1.1, r, splash, mesh: bm });
+        const by = pony.y + 1.32;
+        const bGrp = new THREE.Group();
+        const bm = new THREE.Mesh(geoBolt, new THREE.MeshBasicMaterial({ color: colHex }));
+        bm.scale.setScalar(r / 0.30);
+        bGrp.add(bm);
+        // Glowing magic comet tail streak!
+        const tail = new THREE.Mesh(
+          new THREE.ConeGeometry(r * 0.85, r * 4.2, 7),
+          new THREE.MeshBasicMaterial({ color: colHex, transparent: true, opacity: 0.55 })
+        );
+        tail.rotation.x = Math.PI / 2;
+        tail.position.z = r * 2.1;
+        bGrp.add(tail);
+        bGrp.position.set(sx, by, sz);
+        bGrp.rotation.y = -ang;
+        fxGrp.add(bGrp);
+        bolts.push({ x: sx, y: by, z: sz, vx: Math.sin(ang) * spd, vz: -Math.cos(ang) * spd, col: colHex, dmg, life: 1.1, r, splash, mesh: bGrp });
       };
 
       if (spec.mode === 'spread') {
@@ -1371,24 +1634,30 @@
       if (r.head) {
         r.head.rotation.x = running ? Math.sin(g * 2 - 0.5) * 0.08 : Math.sin(time * 2) * 0.04;
       }
-      // Wing flapping!
-      const wingSpd = running ? 11.5 : 3.6;
-      const wingAmp = running ? 0.42 : 0.14;
+      // Wing flapping! Big wide majestic strokes when flying!
+      const airborne = pony.y > 0.35;
+      const wingSpd = airborne ? 15.0 : running ? 11.5 : 3.6;
+      const wingAmp = airborne ? 0.72 : running ? 0.42 : 0.14;
       const wf = Math.sin(time * wingSpd) * wingAmp;
-      if (r.wingL) r.wingL.rotation.z =  wf + 0.08;
-      if (r.wingR) r.wingR.rotation.z = -wf - 0.08;
+      if (r.wingL) r.wingL.rotation.z =  wf + (airborne ? 0.22 : 0.08);
+      if (r.wingR) r.wingR.rotation.z = -wf - (airborne ? 0.22 : 0.08);
       // Blaster recoil
       if (r.blaster) r.blaster.position.z = pony.recoil * 0.42;
 
       // Blink when invulnerable after taking damage
       pony.mesh.visible = !(pony.invuln > 0 && Math.floor(time * 18) % 2 === 0);
 
-      // Hoof dust trail while running!
-      if (running && state === 'playing') {
+      // Hoof dust trail on ground OR sparkling rainbow cloud trail in flight!
+      if ((running || airborne) && state === 'playing') {
         dustAccum += dt;
-        if (dustAccum > 0.10) {
+        if (dustAccum > (airborne || pony.boostT > 0 ? 0.055 : 0.10)) {
           dustAccum = 0;
-          spawnDebris(pony.x + (Math.random() - 0.5) * 0.4, 0.18, pony.z + (Math.random() - 0.5) * 0.4, [0xfff5e0, 0xd8ecc8], 1, 1.1, 0.55, -0.6, 0.48, 'puff');
+          if (airborne || pony.boostT > 0) {
+            const cols = pony.boostT > 0 ? [0xff4d6d, 0xffe066, 0x3ceeff, 0xc77dff] : [0xffffff, 0xffb8e6, 0x72f2ff];
+            spawnDebris(pony.x + (Math.random() - 0.5) * 0.5, pony.y + 0.6, pony.z + (Math.random() - 0.5) * 0.5, cols, 1, 0.8, pony.boostT > 0 ? 0.75 : 0.5, -0.2, 0.55, 'puff');
+          } else {
+            spawnDebris(pony.x + (Math.random() - 0.5) * 0.4, 0.18, pony.z + (Math.random() - 0.5) * 0.4, [0xfff5e0, 0xd8ecc8], 1, 1.1, 0.55, -0.6, 0.48, 'puff');
+          }
         }
       }
     }
@@ -1410,9 +1679,9 @@
         const sq = 1 + Math.sin(m.phase * 1.6) * 0.14;
         const bs = m.baseScale || 0.78;
         m.mesh.scale.set(bs * sq, bs / sq, bs * sq);
-        m.mesh.position.y = Math.abs(Math.sin(m.phase * 0.8)) * 0.55;
+        m.mesh.position.y = (m.aerial ? m.baseY : 0) + Math.abs(Math.sin(m.phase * 0.8)) * 0.55;
       } else if (m.type === 'changeling') {
-        m.mesh.position.y = 0.72 + Math.sin(m.phase * 1.8) * 0.35;
+        m.mesh.position.y = (m.aerial ? m.baseY : 0.72) + Math.sin(m.phase * 1.8) * 0.35;
         const bf = Math.sin(time * 24 + m.phase) * 0.65;
         if (r.wingL) r.wingL.rotation.z =  bf;
         if (r.wingR) r.wingR.rotation.z = -bf;
@@ -1426,7 +1695,7 @@
         if (r.jaw) r.jaw.rotation.x = 0.18 + Math.abs(Math.sin(m.phase * 2)) * 0.28;
         if (r.tail) r.tail.rotation.z = Math.sin(m.phase * 2.5) * 0.35;
       } else if (m.type === 'boss') {
-        m.mesh.position.y = 0.35 + Math.sin(m.phase * 0.9) * 0.32;
+        m.mesh.position.y = (m.aerial ? m.baseY : 0.35) + Math.sin(m.phase * 0.9) * 0.38;
         const bf = Math.sin(time * 5.2) * 0.48;
         if (r.wingL) r.wingL.rotation.z =  bf;
         if (r.wingR) r.wingR.rotation.z = -bf;
@@ -1468,20 +1737,47 @@
       // Menu orbit preview!
       if (state === 'menu') {
         const a = time * 0.34;
-        camera.position.set(pony.x + Math.sin(a) * 6.8, 2.85 + Math.sin(time * 0.6) * 0.18, pony.z + Math.cos(a) * 6.8);
-        camera.lookAt(pony.x, 1.55, pony.z - 0.5);
+        camera.position.set(pony.x + Math.sin(a) * 7.2, pony.y + 2.85 + Math.sin(time * 0.6) * 0.18, pony.z + Math.cos(a) * 7.2);
+        camera.lookAt(pony.x, pony.y + 1.55, pony.z - 0.5);
         guideGrp.visible = false;
         pony.gallop += dt * 4.5;
         animatePony(dt);
         for (const m of monsters) { m.phase += dt * 3.0; animateMonster(m, dt); }
-        for (const b of badges) { b.pulse += dt * 2.5; b.mesh.rotation.y += dt * 1.6; b.mesh.position.y = 0.9 + Math.sin(b.pulse) * 0.22; }
+        for (const b of badges) { b.pulse += dt * 2.5; b.mesh.rotation.y += dt * 1.6; b.mesh.position.y = b.y + 0.2 + Math.sin(b.pulse) * 0.22; }
+        for (const rg of boostRings) rg.mesh.rotation.z += dt * 0.8;
         return;
       }
       if (state !== 'playing') return;
 
+      const curSt = STAGES[stageIdx];
       pony.fireCd = Math.max(0, pony.fireCd - dt);
       pony.recoil = Math.max(0, pony.recoil - dt * 1.8);
       pony.invuln = Math.max(0, pony.invuln - dt);
+      pony.boostT = Math.max(0, pony.boostT - dt);
+
+      // Winged Flight stamina & altitude physics!
+      const prevY = pony.y;
+      if (curSt.skyMode) {
+        pony.flying = true; pony.wingEn = 100;
+        if (keys['e'] || keys['у']) pony.flyTargetY = Math.min(11, pony.flyTargetY + 7.5 * dt);
+        if (keys['q'] || keys['й']) pony.flyTargetY = Math.max(1.2, pony.flyTargetY - 7.5 * dt);
+      } else if (pony.flying) {
+        pony.wingEn = Math.max(0, pony.wingEn - dt * 11.5);
+        if (pony.wingEn <= 0) { pony.flying = false; pony.flyTargetY = 0; updateFlyBtn(); }
+      } else {
+        pony.wingEn = Math.min(100, pony.wingEn + dt * 32);
+      }
+      pony.y += (pony.flyTargetY - pony.y) * Math.min(1, dt * 6.5);
+      // Landing Stomp Shockwave when touching down after flight!
+      if (!curSt.skyMode && prevY > 1.2 && pony.y <= 0.35 && !pony.flying) {
+        pony.y = 0;
+        sfx.stomp(); shake = Math.max(shake, 0.28);
+        spawnRing(pony.x, pony.z, 0xffe066, 6.2, 0.42);
+        spawnDebris(pony.x, 0.3, pony.z, [0xffffff, 0xffe066, 0xff99dd], 10, 6.2, 0.65, 10, 0.6, 'puff');
+        for (const m of monsters) {
+          if (!m.dying && !m.aerial && Math.hypot(m.x - pony.x, m.z - pony.z) < 6.0) damageMonster(m, 22);
+        }
+      }
 
       let turnIn = 0;
       if (keys['arrowleft'] || keys['a'] || keys['ф']) turnIn -= 1;
@@ -1491,37 +1787,68 @@
       let moveIn = 0;
       if (keys['arrowup'] || keys['w'] || keys['ц']) moveIn += 1;
       if (keys['arrowdown'] || keys['s'] || keys['ы']) moveIn -= 1;
-      const sprinting = !!keys['shift'] && moveIn > 0;
-      const targetSpd = moveIn * (sprinting ? pony.spec.sprint : pony.spec.speed);
+      const sprinting = (!!keys['shift'] && moveIn > 0) || pony.boostT > 0;
+      const boostMul = pony.boostT > 0 ? 1.45 : 1.0;
+      const targetSpd = moveIn * (sprinting ? pony.spec.sprint : pony.spec.speed) * boostMul;
       pony.speed += (targetSpd - pony.speed) * Math.min(1, dt * 12);
 
       pony.x += Math.sin(pony.yaw) * pony.speed * dt;
       pony.z += -Math.cos(pony.yaw) * pony.speed * dt;
-      resolveWorld(pony, 0.85);
+      // Flying over 2.0 altitude lets you soar right over houses, trees & fences!
+      if (pony.y < 2.2) resolveWorld(pony, 0.85);
+      else {
+        const lim = curSt.halfSize - 1.5;
+        pony.x = Math.max(-lim, Math.min(lim, pony.x));
+        pony.z = Math.max(-lim, Math.min(lim, pony.z));
+      }
       pony.gallop += dt * (Math.abs(pony.speed) > 0.6 ? (sprinting ? 14 : 10) : 2.6);
 
       if (pony.mesh) {
-        pony.mesh.position.set(pony.x, 0, pony.z);
+        pony.mesh.position.set(pony.x, pony.y, pony.z);
         pony.mesh.rotation.y = -pony.yaw;
-        pony.mesh.rotation.z = -turnIn * 0.08 * (Math.abs(pony.speed) / 10);
+        pony.mesh.rotation.z = -turnIn * 0.09 * (Math.abs(pony.speed) / 10);
+        pony.mesh.rotation.x = Math.max(-0.22, Math.min(0.22, (pony.flyTargetY - pony.y) * 0.08));
+      }
+      if (groundShadowMesh) {
+        groundShadowMesh.position.set(pony.x, 0.05, pony.z);
+        const ss = Math.max(0.45, 1.0 - pony.y * 0.08);
+        groundShadowMesh.scale.setScalar(ss);
+        groundShadowMesh.material.opacity = curSt.skyMode ? 0.0 : Math.max(0.12, 0.36 - pony.y * 0.04);
       }
       animatePony(dt);
 
       if (keys[' '] || mouseFire) shoot();
 
-      // Smooth third-person camera behind pony!
+      // Spin & check 3D Rainbow Boost Rings!
+      for (const rg of boostRings) {
+        rg.mesh.rotation.z += dt * (rg.cd > 0 ? 0.6 : 1.4);
+        if (rg.cd > 0) { rg.cd -= dt; rg.mesh.scale.setScalar(0.85); continue; }
+        rg.mesh.scale.setScalar(1.0 + Math.sin(time * 3.5) * 0.05);
+        if (Math.hypot(pony.x - rg.x, pony.z - rg.z) < 3.4 && Math.abs((pony.y + 1.1) - rg.y) < 3.2) {
+          rg.cd = 7.5;
+          pony.boostT = 3.0;
+          pony.hp = Math.min(pony.maxHp, pony.hp + 15);
+          pony.energy = Math.min(100, pony.energy + 25);
+          score += 100;
+          sfx.ring();
+          spawnDebris(rg.x, rg.y, rg.z, [0xff4d6d, 0xffe066, 0x42de62, 0x2be4ff, 0xc77dff], 18, 8.5, 0.72, 10, 0.9, 'chunk');
+          spawnDmgPopup(rg.x, rg.y + 1.5, rg.z, '🌈 ТУРБО! +100', '#ffe066', 1.25);
+        }
+      }
+
+      // Smooth third-person camera following pony height!
       const fx = Math.sin(pony.yaw), fz = -Math.cos(pony.yaw);
-      const cDist = sprinting ? 7.8 : 7.0;
+      const cDist = sprinting ? 8.2 : 7.2;
       const tx = Math.max(-hs + 1.5, Math.min(hs - 1.5, pony.x - fx * cDist));
       const tz = Math.max(-hs + 1.5, Math.min(hs - 1.5, pony.z - fz * cDist));
       const k = Math.min(1, dt * 9.0);
       camera.position.x += (tx - camera.position.x) * k;
       camera.position.z += (tz - camera.position.z) * k;
-      camera.position.y += ((sprinting ? 3.55 : 3.9) - camera.position.y) * k;
+      camera.position.y += ((pony.y + (sprinting ? 3.8 : 4.1)) - camera.position.y) * k;
       const sx = shake > 0 ? (Math.random() - 0.5) * shake : 0;
       const sy = shake > 0 ? (Math.random() - 0.5) * shake : 0;
-      camera.lookAt(pony.x + fx * 4.8 + sx, 1.55 + sy, pony.z + fz * 4.8);
-      camera.fov += ((sprinting ? 62 : 56) - camera.fov) * Math.min(1, dt * 6);
+      camera.lookAt(pony.x + fx * 4.8 + sx, pony.y + 1.55 + sy, pony.z + fz * 4.8);
+      camera.fov += ((sprinting ? 64 : 56) - camera.fov) * Math.min(1, dt * 6);
       camera.updateProjectionMatrix();
 
       // Update guiding 3D golden arrow pointing to nearest monster OR nearest badge!
@@ -1535,7 +1862,7 @@
       }
       if (gTarget) {
         guideGrp.visible = true;
-        guideGrp.position.set(pony.x, 3.0 + Math.sin(time * 4.5) * 0.14, pony.z);
+        guideGrp.position.set(pony.x, pony.y + 3.05 + Math.sin(time * 4.5) * 0.14, pony.z);
         guideGrp.rotation.y = -Math.atan2(gTarget.x - pony.x, -(gTarget.z - pony.z));
       } else guideGrp.visible = false;
 
@@ -1654,13 +1981,16 @@
               const a = ang + off;
               const spd = (m.type === 'boss' ? 15.5 : 13.8) * diff.spdMul;
               const bm = new THREE.Mesh(geoBolt, new THREE.MeshBasicMaterial({ color: m.type === 'boss' ? 0xff4fa3 : 0x3ef2d6 }));
-              bm.scale.setScalar(1.05); bm.position.set(m.x, 1.4, m.z);
+              const eby = (m.aerial ? m.baseY : 0) + 1.4;
+              bm.scale.setScalar(1.05); bm.position.set(m.x, eby, m.z);
               fxGrp.add(bm);
-              enemyBolts.push({ x: m.x, y: 1.4, z: m.z, vx: Math.sin(a) * spd, vz: -Math.cos(a) * spd, dmg: Math.round((m.type === 'boss' ? 18 : 12) * diff.dmgMul), life: 2.8, mesh: bm });
+              enemyBolts.push({ x: m.x, y: eby, z: m.z, vx: Math.sin(a) * spd, vz: -Math.cos(a) * spd, dmg: Math.round((m.type === 'boss' ? 18 : 12) * diff.dmgMul), life: 2.8, mesh: bm });
             });
           }
         }
-        if (d < m.r + 0.8) hurtPony(Math.round((m.type === 'boss' ? 22 : m.type === 'wolf' ? 15 : 11) * diff.dmgMul));
+        // Ground slimes & wolves MISS cleanly underneath you when flying high!
+        const verticalHit = m.aerial || m.type === 'changeling' || m.type === 'boss' || pony.y < 2.1;
+        if (verticalHit && d < m.r + 0.8) hurtPony(Math.round((m.type === 'boss' ? 22 : m.type === 'wolf' ? 15 : 11) * diff.dmgMul));
       }
 
       // Soft monster separation so big waves never stack into one blob!
@@ -1698,9 +2028,9 @@
         left++;
         b.pulse += dt * 3;
         b.mesh.rotation.y += dt * (phase === 'collect' ? 2.4 : 1.0);
-        b.mesh.position.y = 0.85 + Math.sin(b.pulse) * 0.25;
-        b.shield.position.y = 1.45 + Math.sin(b.pulse) * 0.25;
-        if (phase === 'collect' && Math.hypot(b.x - pony.x, b.z - pony.z) < 2.2) {
+        b.mesh.position.y = b.y + 0.15 + Math.sin(b.pulse) * 0.25;
+        b.shield.position.y = b.y + 0.75 + Math.sin(b.pulse) * 0.25;
+        if (phase === 'collect' && Math.hypot(b.x - pony.x, b.z - pony.z) < 2.6 && Math.abs(pony.y - b.y) < 4.5) {
           b.collected = true; left--; totalBadges++; score += Math.round(250 * diff.scoreMul); sfx.badge();
           b.mesh.visible = false; b.beam.visible = false; b.shield.visible = false;
           spawnRing(b.x, b.z, b.col, 6.2, 0.5);
@@ -1716,7 +2046,7 @@
           showEnd('Этап пройден!', `Все волны повержены и значки собраны! Дальше — ${STAGES[stageIdx + 1].name}.`, 'СЛЕДУЮЩИЙ ЭТАП', stars);
         } else {
           state = 'victory';
-          showEnd('ПОБЕДА!', 'Ты защитила Луга, Яблочные поля и Замок Дружбы!', 'ИГРАТЬ СНОВА', stars);
+          showEnd('ПОБЕДА!', 'Ты покорила Луга, Поля, Замок Дружбы и Радужное небо!', 'ИГРАТЬ СНОВА', stars);
         }
       }
 
@@ -1811,6 +2141,7 @@
       ui.hpText.textContent = Math.ceil(pony.hp);
       ui.enFill.style.width = `${Math.floor(pony.energy)}%`;
       ui.enText.textContent = `${Math.floor(pony.energy)}%`;
+      if (ui.flyFill) ui.flyFill.style.width = `${Math.floor(pony.wingEn)}%`;
       ui.scoreText.textContent = score;
       ui.comboPill.style.display = combo > 1 ? 'flex' : 'none';
       ui.comboPill.textContent = `🔥 ×${combo}`;
@@ -1828,6 +2159,11 @@
       mm.clearRect(0, 0, w, h);
       const toX = (x) => ((x + hs) / (hs * 2)) * (w - 16) + 8;
       const toY = (z) => ((z + hs) / (hs * 2)) * (h - 16) + 8;
+      for (const rg of boostRings) {
+        mm.strokeStyle = rg.cd > 0 ? 'rgba(255,255,255,0.3)' : '#ffe066';
+        mm.lineWidth = 2;
+        mm.beginPath(); mm.arc(toX(rg.x), toY(rg.z), 5.5, 0, 7); mm.stroke();
+      }
       for (const o of obstacles) {
         if (o.broken) continue;
         mm.fillStyle = o.stage > 0 ? 'rgba(255,180,90,0.55)' : 'rgba(130, 220, 140, 0.45)';
